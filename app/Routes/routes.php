@@ -8,6 +8,7 @@ use App\Controllers\ExhibitController;
 use App\Controllers\CultureController;
 use App\Helpers\DateTimeHelper;
 use App\Controllers\ExhibitObjectController;
+use App\Controllers\ArtistController;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Controllers\ArtController;
@@ -27,6 +28,10 @@ return static function (Slim\App $app): void {
     $app->get('/exhibits/objects', [ExhibitObjectController::class, 'handleGetExhibitObjects']);
     $app->get('/exhibits/objects/{exhibit_object_id}', [ExhibitObjectController::class, 'handleGetByExhibitObjectId']);
     $app->get('/exhibits/{exhibit_id}/objects', [ExhibitObjectController::class, 'handleGetByExhibitId']);
+    
+
+    $app->get('/artists', [ArtistController::class, 'handleGetArtists']);
+    $app->get('/artists/{artist_id}', [ArtistController::class, 'handleGetArtistById']);
 
     //* ROUTE: POST /exhibits
     $app->post('/exhibits', [ExhibitController::class, 'handleCreateExhibit']);
@@ -49,6 +54,8 @@ return static function (Slim\App $app): void {
         ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     });
     $artifacts->add($artifact_errors);
+    //* ROUTE: POST /artists
+    $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
 
     //* NOTE: callback naming pattern: handle<ActionName>, e.g. handleGetPlayers
     //* ROUTE: GET /players
