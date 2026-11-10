@@ -378,5 +378,4 @@ abstract class BaseModel
             "data" => $data
         ];
     }
-
 }

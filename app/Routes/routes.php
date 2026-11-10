@@ -22,15 +22,15 @@ return static function (Slim\App $app): void {
     //* ROUTE: GET /
     $app->get('/', [AboutController::class, 'handleAboutWebService']);
     $app->get('/exhibits', [ExhibitController::class, 'handleGetExhibits']);
-    
+
 
     $app->get('/exhibits/objects', [ExhibitObjectController::class, 'handleGetExhibitObjects']);
     $app->get('/exhibits/location/{location_id}', [ExhibitController::class, 'handleGetByLocationId']);
 
-    
+
     $app->get('/exhibits/objects/{exhibit_object_id}', [ExhibitObjectController::class, 'handleGetByExhibitObjectId']);
     $app->get('/exhibits/{exhibit_id}/objects', [ExhibitObjectController::class, 'handleGetByExhibitId']);
-    
+
 
     $app->get('/artists', [ArtistController::class, 'handleGetArtists']);
     $app->get('/artists/{artist_id}', [ArtistController::class, 'handleGetArtistById']);
@@ -40,6 +40,12 @@ return static function (Slim\App $app): void {
     //* ROUTE: POST /exhibits
     $app->post('/exhibits', [ExhibitController::class, 'handleCreateExhibit']);
 
+    //*Route: PUT /exhibits
+    $app->put('/exhibits', [ExhibitController::class, 'handleUpdateExhibit']);
+
+    //*Route: Delete/exhibits
+    $app->delete('/exhibits', [ExhibitController::class, 'handleDeleteExhibit']);
+
     //* ROUTE: POST /artists
     $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
     $artifacts = $app->group('/artifacts', function (Slim\Routing\RouteCollectorProxy $group) {
@@ -48,7 +54,11 @@ return static function (Slim\App $app): void {
     });
     $artifacts->add(ArtifactAcceptMiddleware::class);
     $artifact_errors = new Slim\Middleware\ErrorMiddleware(
-        $app->getCallableResolver(), $app->getResponseFactory(), false, true, true
+        $app->getCallableResolver(),
+        $app->getResponseFactory(),
+        false,
+        true,
+        true
     );
     $artifact_error_handler = $artifact_errors->getDefaultErrorHandler();
     $artifact_error_handler->forceContentType('application/json');
@@ -65,7 +75,7 @@ return static function (Slim\App $app): void {
     //* ROUTE: GET /players
     //$app->get('/players', [PlayersController::class, 'handleGetPlayers']);
 
-//* ROUTE: POST /ART
+    //* ROUTE: POST /ART
 
     $app->post("/art", [ArtController::class, 'handleCreateArt']);
 

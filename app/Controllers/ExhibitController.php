@@ -16,7 +16,7 @@ class ExhibitController extends BaseController
 
     public function __construct(private ExhibitModel $exhibit_model, private ExhibitsService $exhibits_service) {}
 
-    public function handleGetExhibits(Request $request, Response $response) : Response
+    public function handleGetExhibits(Request $request, Response $response): Response
     {
         $filters = $request->getQueryParams();
 
@@ -47,14 +47,14 @@ class ExhibitController extends BaseController
 
         if (isset($params['page_size']) && !Validator::isPositiveInt($filters['page_size'])) {
             throw new HttpBadRequestException($request, "page_size must be a positive integer.");
-        } 
-        
+        }
+
         $exhibits = $this->exhibit_model->getExhibits($filters);
 
         return $this->renderJson($response, $exhibits, 200);
-    }   
+    }
 
-    public function handleGetByExhibitId(Request $request, Response $response, $args) : Response
+    public function handleGetByExhibitId(Request $request, Response $response, $args): Response
     {
         $exhibit_id = $args['exhibit_id'];
 
@@ -73,7 +73,7 @@ class ExhibitController extends BaseController
         return $this->renderJson($response, $exhibit, 200);
     }
 
-    public function handleGetByLocationId(Request $request, Response $response, $args) : Response
+    public function handleGetByLocationId(Request $request, Response $response, $args): Response
     {
         $filters = $request->getQueryParams();
         $location_id = $args['location_id'];
@@ -104,6 +104,8 @@ class ExhibitController extends BaseController
         if ($result->isFailure()) {
         }
 
+
+
         $data = [
             "code" => 201,
             "message" => "list of exhibits was bueno"
@@ -112,5 +114,37 @@ class ExhibitController extends BaseController
         //TODO: json success response
         // dd();
         return $this->renderJson($response, $data, 201);
+    }
+
+    public function handleUpdateExhibit(Request $request, Response $response)
+    {
+        $payload = $request->getParsedBody();
+
+        $result = $this->exhibits_service->doUpdateExhibit($payload);
+        if ($result->isFailure()) {
+        }
+
+        $data = [
+            "code" => 200,
+            "message" => "exhibits was updated"
+        ];
+
+        return $this->renderJson($response, $data, 200);
+    }
+
+    public function handleDeleteExhibit(Request $request, Response $response)
+    {
+        $payload = $request->getParsedBody();
+
+        $result = $this->exhibits_service->doDeleteExhibit($payload);
+        if ($result->isFailure()) {
+        }
+
+        $data = [
+            "code" => 200,
+            "message" => "exhibit was Deleted"
+        ];
+
+        return $this->renderJson($response, $data, 200);
     }
 }
