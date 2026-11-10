@@ -94,4 +94,10 @@ class ExhibitsService extends BaseService
         $this->exhibit_model->createExhibit($exhibit);
         return Result::success('ur mom');
     }
+
+    public function doUpdateExhibit(array $exhibit): Result
+    {
+
+        return Result::success('ur mom');
+    }
 }

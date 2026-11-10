@@ -104,7 +104,7 @@ class ExhibitController extends BaseController
         if ($result->isFailure()) {
         }
 
-        
+
 
         $data = [
             "code" => 201,
@@ -114,5 +114,13 @@ class ExhibitController extends BaseController
         //TODO: json success response
         // dd();
         return $this->renderJson($response, $data, 201);
+    }
+
+    public function handleUpdateExhibit(Request $request, Response $response)
+    {
+        $payload = $request->getParsedBody();
+
+        $result = $this->exhibits_service->doUpdateExhibit($payload);
+
     }
 }
