@@ -8,8 +8,11 @@ use App\Controllers\ExhibitController;
 use App\Controllers\CultureController;
 use App\Helpers\DateTimeHelper;
 use App\Controllers\ExhibitObjectController;
+use App\Controllers\ArtistController;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
+use App\Controllers\ArtController;
+use App\Middleware\ArtifactAcceptMiddleware;
 
 
 return static function (Slim\App $app): void {
@@ -27,15 +30,49 @@ return static function (Slim\App $app): void {
     
     $app->get('/exhibits/objects/{exhibit_object_id}', [ExhibitObjectController::class, 'handleGetByExhibitObjectId']);
     $app->get('/exhibits/{exhibit_id}/objects', [ExhibitObjectController::class, 'handleGetByExhibitId']);
+    
+
+    $app->get('/artists', [ArtistController::class, 'handleGetArtists']);
+    $app->get('/artists/{artist_id}', [ArtistController::class, 'handleGetArtistById']);
 
     $app->get('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleGetByExhibitId']);
 
     //* ROUTE: POST /exhibits
     $app->post('/exhibits', [ExhibitController::class, 'handleCreateExhibit']);
 
+    //* ROUTE: POST /artists
+    $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
+    $artifacts = $app->group('/artifacts', function (Slim\Routing\RouteCollectorProxy $group) {
+        $group->get('', [ArtController::class, 'handleGetArtifacts']);
+        $group->get('/{artifact_id}', [ArtController::class, 'handleGetArtifactById']);
+    });
+    $artifacts->add(ArtifactAcceptMiddleware::class);
+    $artifact_errors = new Slim\Middleware\ErrorMiddleware(
+        $app->getCallableResolver(), $app->getResponseFactory(), false, true, true
+    );
+    $artifact_error_handler = $artifact_errors->getDefaultErrorHandler();
+    $artifact_error_handler->forceContentType('application/json');
+    $artifact_error_handler->registerErrorRenderer('application/json', function (\Throwable $exception, bool $display_error_details): string {
+        $code = $exception instanceof Slim\Exception\HttpException ? $exception->getCode() : 500;
+        return json_encode([
+            'code' => $code,
+            'message' => $code === 500 ? 'Internal server error.' : $exception->getMessage()
+        ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    });
+    $artifacts->add($artifact_errors);
+
     //* NOTE: callback naming pattern: handle<ActionName>, e.g. handleGetPlayers
     //* ROUTE: GET /players
     //$app->get('/players', [PlayersController::class, 'handleGetPlayers']);
+
+//* ROUTE: POST /ART
+
+    $app->post("/art", [ArtController::class, 'handleCreateArt']);
+
+
+
+
+
 
     //* ROUTE: GET /ping
     $app->get('/ping', function (Request $request, Response $response, $args) {
