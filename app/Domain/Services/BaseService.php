@@ -26,11 +26,11 @@ abstract class BaseService
      * @param array $data
      * @return void
      */
-    public function validateID(array $data, string $parameterName, string $idName): bool | array
+    public function validateID(array $data, string $parameterName): bool | array
     {
         $this->v->withData($data);
-        $this->v->rule('required', $parameterName, $idName)
-            ->rule('integer', $parameterName, $idName);
+        $this->v->rule('required', $parameterName)
+            ->rule('integer', $parameterName);
 
         if ($this->v->validate()) {
             return true;
@@ -62,10 +62,10 @@ abstract class BaseService
      * @param string $date
      * @return void
      */
-    public function validateDate(array $data, string $parameterName, string $date): bool | array
+    public function validateDate(array $data, string $parameterName, string $dateFormat): bool | array
     {
         $this->v->withData($data);
-        $this->v->rule('date', $parameterName, $date);
+        $this->v->rule('dateFormat', $parameterName, $dateFormat);
 
         if ($this->v->validate()) {
             return true;
@@ -108,10 +108,10 @@ abstract class BaseService
      * @param string $dataName the name of the data that is supposed to be a boolean
      * @return void
      */
-    public function validateBoolean(array $data, string $parameterName, string $bool): bool | array
+    public function validateBoolean(array $data, string $parameterName): bool | array
     {
         $this->v->withData($data);
-        $this->v->rule('boolean', $parameterName, $bool);
+        $this->v->rule('boolean', $parameterName);
         if ($this->v->validate()) {
             return true;
         } else {
