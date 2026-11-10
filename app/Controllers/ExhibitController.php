@@ -47,12 +47,12 @@ class ExhibitController extends BaseController
 
         if (isset($params['page_size']) && !Validator::isPositiveInt($filters['page_size'])) {
             throw new HttpBadRequestException($request, "page_size must be a positive integer.");
-        } 
-        
+        }
+
         $exhibits = $this->exhibit_model->getExhibits($filters);
 
         return $this->renderJson($response, $exhibits, 200);
-    }   
+    }
 
     public function handleGetByExhibitId(Request $request, Response $response, $args) : Response
     {
@@ -103,6 +103,8 @@ class ExhibitController extends BaseController
         $result = $this->exhibits_service->doCreateExhibit($payload);
         if ($result->isFailure()) {
         }
+
+        
 
         $data = [
             "code" => 201,
