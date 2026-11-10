@@ -81,7 +81,7 @@ class ExhibitsService extends BaseService
             throw new InvalidArgumentException();
         }
 
-        if(!$this->isInArray($exhibit, 'visibility', ['private', 'public', 'unlisted'])){
+        if (!$this->isInArray($exhibit, 'visibility', ['private', 'public', 'unlisted'])) {
             //stand in for custom exception
             throw new InvalidArgumentException();
         }
@@ -91,7 +91,7 @@ class ExhibitsService extends BaseService
             throw new InvalidArgumentException();
         }
 
-        $last_id = $this->$exhibit->createExhibit();
+        $this->exhibit_model->createExhibit($exhibit);
         return Result::success('ur mom');
     }
 }
