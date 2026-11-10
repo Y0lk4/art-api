@@ -68,27 +68,38 @@ class ExhibitsService extends BaseService
         // I will process ONLY 1 item.
         if (!$this->validateID($exhibit, 'user_id',)) {
             //stand in for custom exception
-            throw new InvalidArgumentException();
+            return Result::failure('ur mom');
         }
 
         if (!$this->validateID($exhibit, 'location_id',)) {
             //stand in for custom exception
-            throw new InvalidArgumentException();
+            return Result::failure('ur mom');
         }
 
         if (!$this->validateBoolean($exhibit, 'is_public')) {
             //stand in for custom exception
-            throw new InvalidArgumentException();
+            return Result::failure('ur mom');
         }
 
         if (!$this->isInArray($exhibit, 'visibility', ['private', 'public', 'unlisted'])) {
             //stand in for custom exception
-            throw new InvalidArgumentException();
+            return Result::failure('ur mom');
         }
 
         if (!$this->validateDate($exhibit, 'created_at', 'Y-m-d')) {
             //stand in for custom exception
-            throw new InvalidArgumentException();
+            $error = [
+                'created_at' => 'The inputted date does not have the correct format'
+            ];
+            return Result::failure('ur mom');
+        }
+
+        if (!$this->validateDate($exhibit, 'updated_at', 'Y-m-d')) {
+            //stand in for custom exception
+            $error = [
+                'updated_at' => 'The inputted date does not have the correct format'
+            ];
+            return Result::failure('ur mom');
         }
 
         $this->exhibit_model->createExhibit($exhibit);
@@ -97,7 +108,50 @@ class ExhibitsService extends BaseService
 
     public function doUpdateExhibit(array $exhibit): Result
     {
+        if (!$this->validateID($exhibit, 'user_id',)) {
+            //stand in for custom exception
+            return Result::failure('ur mom');
+        }
 
+        if (!$this->validateID($exhibit, 'location_id',)) {
+            //stand in for custom exception
+            return Result::failure('ur mom');
+        }
+
+        if (!$this->validateBoolean($exhibit, 'is_public')) {
+            //stand in for custom exception
+            return Result::failure('ur mom');
+        }
+
+        if (!$this->isInArray($exhibit, 'visibility', ['private', 'public', 'unlisted'])) {
+            //stand in for custom exception
+            return Result::failure('ur mom');
+        }
+
+        if (!$this->validateDate($exhibit, 'created_at', 'Y-m-d')) {
+            //stand in for custom exception
+            $error = [
+                'created_at' => 'The inputted date does not have the correct format'
+            ];
+            return Result::failure('ur mom');
+        }
+
+        if (!$this->validateDate($exhibit, 'updated_at', 'Y-m-d')) {
+            //stand in for custom exception
+            $error = [
+                'updated_at' => 'The inputted date does not have the correct format'
+            ];
+            return Result::failure('ur mom');
+        }
+
+
+        $this->exhibit_model->updateExhibit($exhibit);
+        return Result::success('ur mom');
+    }
+
+    public function doDeleteExhibit(array $exhibit): Result
+    {
+        $this->exhibit_model->deleteExhibit($exhibit);
         return Result::success('ur mom');
     }
 }
