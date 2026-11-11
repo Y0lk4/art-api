@@ -84,4 +84,14 @@ class CultureModel extends BaseModel
     {
         $this->insert("culture", $cultures);
     }
+
+    public function updateCulture(int $id, array $culture)
+    {
+        return $this->update("culture", $culture, ["culture_id" => $id]);
+    }
+
+    public function deleteCulture(int $id)
+    {
+        return $this->delete("culture", ["culture_id" => $id]);
+    }
 }
