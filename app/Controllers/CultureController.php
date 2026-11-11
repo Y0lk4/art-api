@@ -91,5 +91,39 @@ class CultureController extends BaseController
         return $this->renderJson($response, $data, 200);
 
     }
+
+    public function handleCreateCulture(Request $request, Response $response): Response
+    {
+        $data = $request->getParsedBody();
+        if (empty($data)) {
+            throw new HttpBadRequestException($request, "No data provided for creating culture.");
+        }
+        $this->cultures_model->createCultures([$data]);
+        return $this->renderJson($response, ["message" => "Culture created successfully."], 201);
+    }
+
+    public function handleUpdateCulture(Request $request, Response $response, array $args): Response
+    {
+        $culture_id = $args["culture_id"];
+        $data = $request->getParsedBody();
+        if (empty($data)) {
+            throw new HttpBadRequestException($request, "No data provided for updating culture.");
+        }
+        $updated = $this->cultures_model->updateCulture($culture_id, $data);
+        if ($updated === 0) {
+            throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
+        }
+        return $this->renderJson($response, ["message" => "Culture updated successfully."], 200);
+    }
+
+    public function handleDeleteCulture(Request $request, Response $response, array $args): Response
+    {
+        $culture_id = $args["culture_id"];
+        $deleted = $this->cultures_model->deleteCulture($culture_id);
+        if ($deleted === 0) {
+            throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
+        }
+        return $this->renderJson($response, ["message" => "Culture deleted successfully."], 200);
+    }
 }
 
