@@ -8,7 +8,6 @@ class CultureModel extends BaseModel
     {
 
         $filter_values = [];
-        //Execute SQL Query to read the list of cultures
         $sql = "SELECT * FROM culture WHERE 1";
 
         $culture_name = $filters["culture_name"] ?? '';
@@ -74,9 +73,7 @@ class CultureModel extends BaseModel
 
     public function getCultureById(int $id): array | false
     {
-        //Use ? or named placeholders ex. :culture_id
         $sql = "SELECT * FROM culture WHERE culture_id = :culture_id";
-        //returns either array or boolean if no result is found
         return $this->fetchSingle($sql, ["culture_id" => $id]);
     }
 
