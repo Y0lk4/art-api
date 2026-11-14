@@ -41,10 +41,10 @@ return static function (Slim\App $app): void {
     $app->post('/exhibits', [ExhibitController::class, 'handleCreateExhibit']);
 
     //*Route: PUT /exhibits
-    $app->put('/exhibits', [ExhibitController::class, 'handleUpdateExhibit']);
+    $app->put('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleUpdateExhibit']);
 
     //*Route: Delete/exhibits
-    $app->delete('/exhibits', [ExhibitController::class, 'handleDeleteExhibit']);
+    $app->delete('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleDeleteExhibit']);
 
     //* ROUTE: POST /artists
     $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
