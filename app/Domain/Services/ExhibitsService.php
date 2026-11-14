@@ -9,7 +9,9 @@ use InvalidArgumentException;
 class ExhibitsService extends BaseService
 {
 
-    public function __construct(private ExhibitModel $exhibit_model) {}
+    public function __construct(private ExhibitModel $exhibit_model) {
+        parent::__construct();
+    }
 
 
     public function enrichExhibitWithCountryDate(array $exhibit): array
