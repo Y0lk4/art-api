@@ -113,7 +113,13 @@ return static function (Slim\App $app): void {
     });
 
     //* ROUTE:POST /cultures
-    $app->post("/cultures", [CultureController::class, "handleCreateCultures"]);
+    $app->post("/cultures", [CultureController::class, "handleCreateCulture"]);
+
+    //* ROUTE: PUT /cultures/{culture_id}
+    $app->put("/cultures/{culture_id}", [CultureController::class, "handleUpdateCulture"]);
+
+    //* ROUTE: DELETE /cultures/{culture_id}
+    $app->delete("/cultures/{culture_id}", [CultureController::class, "handleDeleteCulture"]);
 
     //* ROUTE: GET /cultures/{culture_id}/
     $app->get('/cultures', [CultureController::class, 'handleGetCultures']);
