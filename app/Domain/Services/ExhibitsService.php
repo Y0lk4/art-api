@@ -9,7 +9,8 @@ use InvalidArgumentException;
 class ExhibitsService extends BaseService
 {
 
-    public function __construct(private ExhibitModel $exhibit_model) {
+    public function __construct(private ExhibitModel $exhibit_model)
+    {
         parent::__construct();
     }
 
@@ -41,6 +42,45 @@ class ExhibitsService extends BaseService
 
         return $exhibit;
     }
+
+
+    private function validateExhibit(array $exhibit): array
+    {
+        $errors = [];
+
+        if (!$this->validateID($exhibit, 'user_id')) {
+            $errors['user_id'] = 'user_id is required and must be a positive integer.';
+        }
+
+        if (!$this->validateID($exhibit, 'location_id')) {
+            $errors['location_id'] = 'location_id is required and must be a positive integer.';
+        }
+
+        if (!$this->validateString($exhibit, 'exhibit_name', 1, 150)) {
+        $errors['exhibit_name'] = 'exhibit_name is required and must be a string of 1 to 150 characters.';
+        }
+        // since the description is optional, it checks if its set first, before validating
+        if (isset($exhibit['description']) && !$this->validateString($exhibit, 'description', 0, 65535)) {
+            $errors['description'] = 'description must be a string of at most 65535 characters.';
+        }
+
+        if (!$this->validateBoolean($exhibit, 'is_public')) {
+            $errors['is_public'] = 'is_public must be a boolean.';
+        }
+
+        if (!$this->isInArray($exhibit, 'visibility', ['private', 'public', 'unlisted'])) {
+            $errors['visibility'] = 'visibility must be one of: private, public, unlisted.';
+        }
+
+        // checks if its set first before validating since this is optional
+        if (isset($exhibit['cover_image_url']) && !$this->validateString($exhibit, 'cover_image_url', 1, 500)) {
+        $errors['cover_image_url'] = 'cover_image_url must be a string of 1 to 500 characters.';
+    }
+
+        return $errors;
+    }
+
+
     /**
      * validates and inserts exhibits into the database
      *
