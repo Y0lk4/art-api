@@ -28,15 +28,12 @@ abstract class BaseService
      */
     public function validateID(array $data, string $parameterName): bool | array
     {
-        $this->v->withData($data);
-        $this->v->rule('required', $parameterName)
-            ->rule('integer', $parameterName);
+        $v = $this->v->withData($data);
+        $v->rule('required', $parameterName)
+            ->rule('integer', $parameterName)
+            ->rule('min', $parameterName, 1);
 
-        if ($this->v->validate()) {
-            return true;
-        } else {
-            return false;
-        }
+        return $v->validate();
     }
     /**
      * Summary of validateRange
@@ -47,14 +44,10 @@ abstract class BaseService
      */
     public function validateRange(array $data, string $parameterName, int $min, int $max): bool | array
     {
-        $this->v->withData($data);
-        $this->v->rule('between', $parameterName, [$min, $max]);
+        $v = $this->v->withData($data);
+        $v->rule('between', $parameterName, [$min, $max]);
 
-        if ($this->v->validate()) {
-            return true;
-        } else {
-            return false;
-        }
+        return $v->validate();
     }
     /**
      * Summary of validateDate
@@ -64,14 +57,10 @@ abstract class BaseService
      */
     public function validateDate(array $data, string $parameterName, string $dateFormat): bool | array
     {
-        $this->v->withData($data);
-        $this->v->rule('dateFormat', $parameterName, $dateFormat);
+        $v = $this->v->withData($data);
+        $v->rule('dateFormat', $parameterName, $dateFormat);
 
-        if ($this->v->validate()) {
-            return true;
-        } else {
-            return false;
-        }
+        return $v->validate();
     }
 
     /**
@@ -87,19 +76,15 @@ abstract class BaseService
     public function isInArray(array $data, string $parameterName, array $array): bool | array
     {
         //how to make it not case sensitive
-        $this->v->withData($data);
-        $this->v->forFields([
+        $v = $this->v->withData($data);
+        $v->forFields([
             $parameterName => [[
                 'in',
                 $array,
                 'ignoreCase' => true
             ]],
         ]);
-        if ($this->v->validate()) {
-            return true;
-        } else {
-            return false;
-        }
+        return $v->validate();
     }
 
     /**
@@ -110,12 +95,9 @@ abstract class BaseService
      */
     public function validateBoolean(array $data, string $parameterName): bool | array
     {
-        $this->v->withData($data);
-        $this->v->rule('boolean', $parameterName);
-        if ($this->v->validate()) {
-            return true;
-        } else {
-            return false;
-        }
+        $v = $this->v->withData($data);
+        $v->rule('boolean', $parameterName);
+
+        return $v->validate();
     }
 }
