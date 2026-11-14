@@ -65,8 +65,8 @@ class CulturesService extends BaseService
     public function doUpdateCultures(int $id, array $updated_cultures): Result
     {
         //TODO: Use the Valicomb library to validate your updated singleton resource
-        if (!$this->validateID($updated_cultures,'culture_id')) {
-            return Result::failure("Validation failed for culture_id");
+        if (isset($updated_cultures['culture_id']) && (int) $updated_cultures['culture_id'] !== $id) {
+            return Result::failure("culture_id in the body does not match the URL");
         }
         if(!($this->validateString($updated_cultures,'culture_name', 1, 100)
             && $this->validatePattern($updated_cultures, 'culture_name', 
