@@ -94,7 +94,7 @@ class ArtistModel extends BaseModel
     public function getArtistById(int $id): array | false
     {
         $sql = "SELECT * FROM artist WHERE artist_id = :artist_id";
-        return $this->fetchSingle($sql, [':artist_id' => $id]);
+        return $this->fetchSingle($sql, ['artist_id' => $id]);
     }
 
     /**
@@ -106,5 +106,28 @@ class ArtistModel extends BaseModel
     public function createArtist(array $artist)
     {
         $this->insert('artist', $artist);
+    }
+
+    /**
+     * Updates an existing artist.
+     *
+     * @param int $id Artist ID.
+     * @param array $artist Updated artist data.
+     * @return void
+     */
+    public function updateArtist(int $id, array $artist)
+    {
+        $this->update('artist', $artist, ['artist_id' => $id]);
+    }
+
+    /**
+     * Deletes an artist by ID.
+     *
+     * @param int $id Artist ID.
+     * @return void
+     */
+    public function deleteArtist(int $id)
+    {
+        $this->delete('artist', ['artist_id' => $id]);
     }
 }
