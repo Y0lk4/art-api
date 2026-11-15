@@ -70,6 +70,8 @@ return static function (Slim\App $app): void {
         ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     });
     $artifacts->add($artifact_errors);
+    //* ROUTE: POST /artists
+    $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
 
     //* NOTE: callback naming pattern: handle<ActionName>, e.g. handleGetPlayers
     //* ROUTE: GET /players
@@ -111,7 +113,13 @@ return static function (Slim\App $app): void {
     });
 
     //* ROUTE:POST /cultures
-    $app->post("/cultures", [CultureController::class, "handleCreateCultures"]);
+    $app->post("/cultures", [CultureController::class, "handleCreateCulture"]);
+
+    //* ROUTE: PUT /cultures/{culture_id}
+    $app->put("/cultures/{culture_id}", [CultureController::class, "handleUpdateCulture"]);
+
+    //* ROUTE: DELETE /cultures/{culture_id}
+    $app->delete("/cultures/{culture_id}", [CultureController::class, "handleDeleteCulture"]);
 
     //* ROUTE: GET /cultures/{culture_id}/
     $app->get('/cultures', [CultureController::class, 'handleGetCultures']);
