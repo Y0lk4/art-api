@@ -3,9 +3,9 @@ openapi: 3.0.3
 info:
   title: Art & Artifacts API - Culture Resource
   description: >
-    Read-only documentation for the culture resource of the Art & Artifacts
+    Read and write documentation for the culture resource of the Art & Artifacts
     web service. Cultures group the artifacts of the collection and can be
-    browsed, filtered, sorted and paginated.
+    browsed, filtered, sorted, paginated, created, updated, and deleted.
   version: 1.0.0
 
 servers:
@@ -14,7 +14,7 @@ servers:
 
 tags:
   - name: Cultures
-    description: Read operations on the culture resource
+    description: Operations on the culture resource
 
 paths:
   /cultures:
@@ -95,6 +95,34 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
 
+    post:
+      tags:
+        - Cultures
+      summary: Create a new culture
+      description: Creates a new culture record in the database.
+      operationId: createCulture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CultureInput'
+      responses:
+        '201':
+          description: Culture created successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    type: string
+                    example: Culture created successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
   /cultures/{culture_id}:
     get:
       tags:
@@ -113,6 +141,62 @@ paths:
                 $ref: '#/components/schemas/Culture'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Cultures
+      summary: Update an existing culture
+      description: Updates an existing culture record by ID.
+      operationId: updateCulture
+      parameters:
+        - $ref: '#/components/parameters/CultureIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CultureInput'
+      responses:
+        '200':
+          description: Culture updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    type: string
+                    example: Culture updated successfully.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags:
+        - Cultures
+      summary: Delete a culture
+      description: Deletes a culture by its unique identifier.
+      operationId: deleteCulture
+      parameters:
+        - $ref: '#/components/parameters/CultureIdParam'
+      responses:
+        '200':
+          description: Culture deleted successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    type: string
+                    example: Culture deleted successfully.
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -153,7 +237,6 @@ components:
         minimum: 1
         example: 1
 
-    # Shared pagination parameters - to be agreed on as a team.
     PageParam:
       name: page
       in: query
@@ -231,6 +314,42 @@ components:
           type: boolean
           example: false
 
+    CultureInput:
+      type: object
+      required:
+        - culture_name
+        - continent
+        - is_extinct_culture
+      properties:
+        culture_name:
+          type: string
+          example: Japanese
+        region:
+          type: string
+          nullable: true
+          example: East Asia
+        continent:
+          $ref: '#/components/schemas/Continent'
+        language_family:
+          type: string
+          nullable: true
+          example: Japonic
+        time_period_start:
+          type: integer
+          nullable: true
+          example: -300
+        time_period_end:
+          type: integer
+          nullable: true
+          example: null
+        description:
+          type: string
+          nullable: true
+          example: Culture of the Japanese archipelago.
+        is_extinct_culture:
+          type: boolean
+          example: false
+
     PaginationMeta:
       type: object
       required:
@@ -297,7 +416,6 @@ components:
         meta:
           $ref: '#/components/schemas/PaginationMeta'
 
-    # May be needed to be agreed on as a team.
     Error:
       type: object
       required:
