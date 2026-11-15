@@ -18,79 +18,41 @@ class ExhibitController extends BaseController
 
     public function handleGetExhibits(Request $request, Response $response): Response
     {
-        $filters = $request->getQueryParams();
+        $result = $this->exhibits_service->doGetExhibits($request->getQueryParams());
 
-
-        if (isset($params['visibility']) && !Validator::isInArray($filters['visibility'], ['public', 'private'])) {
-            throw new HttpBadRequestException($request, "Invalid visibility filter. Allowed: public, private.");
+        if ($result->isFailure()) {
+            throw new HttpBadRequestException($request, implode(' ', $result->getErrors()));
         }
 
-        if (isset($params['location_id']) && !Validator::isPositiveInt($filters['location_id'])) {
-            throw new HttpBadRequestException($request, "location_id must be a positive integer.");
-        }
-
-        if (isset($params['views_min']) && !Validator::isPositiveInt($filters['views_min'])) {
-            throw new HttpBadRequestException($request, "views_min must be a positive integer.");
-        }
-
-        if (isset($params['views_max']) && !Validator::isPositiveInt($filters['views_max'])) {
-            throw new HttpBadRequestException($request, "views_max must be a positive integer.");
-        }
-
-        if (isset($params['created_after']) && !Validator::isIsoDate($filters['created_after'])) {
-            throw new HttpBadRequestException($request, "created_after must be a valid ISO 8601 date-time.");
-        }
-
-        if (isset($params['page']) && !Validator::isPositiveInt($filters['page'])) {
-            throw new HttpBadRequestException($request, "page must be a positive integer.");
-        }
-
-        if (isset($params['page_size']) && !Validator::isPositiveInt($filters['page_size'])) {
-            throw new HttpBadRequestException($request, "page_size must be a positive integer.");
-        }
-
-        $exhibits = $this->exhibit_model->getExhibits($filters);
-
-        return $this->renderJson($response, $exhibits, 200);
+        return $this->renderJson($response, $result->getData(), 200);
     }
 
     public function handleGetByExhibitId(Request $request, Response $response, array $args): Response
     {
-        $exhibit_id = $args['exhibit_id'];
+        $result = $this->exhibits_service->doGetExhibitById($args['exhibit_id']);
 
-        if (!Validator::isPositiveInt($exhibit_id)) {
-            throw new HttpBadRequestException(
-                $request,
-                "The exhibit ID must be a positive integer."
-            );
+        if ($result->isFailure()) {
+            if ($result->getMessage() === 'The exhibit was not found.') {
+                throw new HttpNotFoundException($request, implode(' ', $result->getErrors()));
+            }
+            throw new HttpBadRequestException($request, implode(' ', $result->getErrors()));
         }
 
-        $exhibit = $this->exhibit_model->getExhibitById($exhibit_id);
-        if (empty($exhibit) || ($exhibit === false)) {
-            throw new HttpNotFoundException($request, "No exhibit found for the ID: " . $exhibit_id);
-        }
-
-        return $this->renderJson($response, $exhibit, 200);
+        return $this->renderJson($response, $result->getData(), 200);
     }
 
     public function handleGetByLocationId(Request $request, Response $response, array $args): Response
     {
-        $filters = $request->getQueryParams();
-        $location_id = $args['location_id'];
+        $result = $this->exhibits_service->doGetExhibitsByLocationId($args['location_id'], $request->getQueryParams());
 
-        if (!Validator::isPositiveInt($location_id)) {
-            throw new HttpBadRequestException(
-                $request,
-                "The location ID must be a positive integer."
-            );
+        if ($result->isFailure()) {
+            if ($result->getMessage() === 'The exhibit was not found.') {
+                throw new HttpNotFoundException($request, implode(' ', $result->getErrors()));
+            }
+            throw new HttpBadRequestException($request, implode(' ', $result->getErrors()));
         }
 
-        $exhibit = $this->exhibit_model->getExhibitsByLocationId($location_id, $filters);
-        if (empty($exhibits) || ($exhibits === false)) {
-            throw new HttpNotFoundException($request, "No exhibit found with the location ID: " . $location_id);
-        }
-
-        return $this->renderJson($response, $exhibit, 200);
+        return $this->renderJson($response, $result->getData(), 200);
     }
 
     public function handleCreateExhibit(Request $request, Response $response): Response

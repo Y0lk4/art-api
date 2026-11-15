@@ -96,6 +96,58 @@ class ExhibitsService extends BaseService
         return null;
     }
 
+    public function doGetExhibits(array $filters): Result
+    {
+        $errors = [];
+
+        if (!$this->isInArray($filters, 'visibility', ['public', 'private', 'unlisted'])) {
+            $errors['visibility'] = 'visibility must be one of: public, private, unlisted.';
+        }
+
+        foreach (['location_id', 'views_min', 'views_max', 'page', 'page_size'] as $field) {
+            if (isset($filters[$field]) && !$this->validateID($filters, $field)) {
+                $errors[$field] = $field . ' must be a positive integer.';
+            }
+        }
+
+        if (isset($filters['created_after']) && strtotime($filters['created_after']) === false) {
+            $errors['created_after'] = 'created_after must be a valid ISO 8601 date-time.';
+        }
+
+        if (!empty($errors)) {
+            return Result::failure('The filters are invalid.', $errors);
+        }
+
+        return Result::success('The exhibits were retrieved.', $this->exhibit_model->getExhibits($filters));
+    }
+
+    public function doGetExhibitById(mixed $exhibit_id): Result
+    {
+        if ($failed = $this->checkExhibitId($exhibit_id)) {
+            return $failed;
+        }
+
+        return Result::success('The exhibit was retrieved.', $this->exhibit_model->getExhibitById((int) $exhibit_id));
+    }
+
+    public function doGetExhibitsByLocationId(mixed $location_id, array $filters): Result
+    {
+        if (!$this->validateID(['location_id' => $location_id], 'location_id')) {
+            return Result::failure('The location ID is invalid.', [
+                'location_id' => 'The location ID must be a positive integer.'
+            ]);
+        }
+
+        $exhibits = $this->exhibit_model->getExhibitsByLocationId((int) $location_id, $filters);
+
+        if (empty($exhibits['data'])) {
+            return Result::failure('The exhibit was not found.', [
+                'location_id' => 'No exhibit found with the location ID: ' . $location_id
+            ]);
+        }
+
+        return Result::success('The exhibits were retrieved.', $exhibits);
+    }
 
     /**
      * validates and inserts exhibits into the database
