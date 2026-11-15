@@ -102,42 +102,50 @@ class ExhibitController extends BaseController
         //* send the new items to service where they handle the validation
         $result = $this->exhibits_service->doCreateExhibit($payload);
         if ($result->isFailure()) {
+            return $this->renderJson($response, [
+                "code" => 422,
+                "message" => $result->getMessage(),
+                "errors" => $result->getErrors()
+            ], 422);
         }
 
-
-
-        $data = [
+        return $this->renderJson($response, [
             "code" => 201,
-            "message" => "list of exhibits was bueno"
-        ];
-
-        //TODO: json success response
-        // dd();
-        return $this->renderJson($response, $data, 201);
+            "message" => $result->getMessage(),
+            "data" => $result->getData()
+        ], 201);
     }
 
-    public function handleUpdateExhibit(Request $request, Response $response)
+    public function handleUpdateExhibit(Request $request, Response $response, array $args): Response
     {
+        $exhibit_id = $args['exhibit_id'];
+
         $payload = $request->getParsedBody();
 
-        $result = $this->exhibits_service->doUpdateExhibit($payload);
+        $result = $this->exhibits_service->doUpdateExhibit((int) $exhibit_id, $payload);
         if ($result->isFailure()) {
+            return $this->renderJson($response, [
+                "code" => 422,
+                "message" => $result->getMessage(),
+                "errors" => $result->getErrors()
+            ], 422);
         }
 
-        $data = [
+        return $this->renderJson($response, [
             "code" => 200,
-            "message" => "exhibits was updated"
-        ];
-
-        return $this->renderJson($response, $data, 200);
+            "message" => $result->getMessage(),
+            "data" => $result->getData()
+        ], 200);
     }
 
-    public function handleDeleteExhibit(Request $request, Response $response)
+    public function handleDeleteExhibit(Request $request, Response $response, array $args): Response
     {
-        $payload = $request->getParsedBody();
+        $exhibit_id = $args['exhibit_id'];
 
-        $result = $this->exhibits_service->doDeleteExhibit($payload);
+
+        $result = $this->exhibits_service->doDeleteExhibit((int) $exhibit_id);
         if ($result->isFailure()) {
+            throw new HttpNotFoundException($request, "No exhibit found for the ID: " . $exhibit_id);
         }
 
         $data = [

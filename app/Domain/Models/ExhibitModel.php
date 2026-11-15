@@ -151,13 +151,13 @@ class ExhibitModel extends BaseModel
         return $this->insert("exhibit", $exhibit);
     }
 
-    public function updateExhibit(array $exhibit): int
+    public function updateExhibit(int $exhibit_id, array $data): int
     {
-        return $this->update("exhibit", $exhibit, $exhibit['exhibit_id']);
+        return $this->update("exhibit", $data, ["exhibit_id" => $exhibit_id]);
     }
 
-    public function deleteExhibit(array $exhibit): int
+    public function deleteExhibit(int $exhibit_id): int
     {
-        return $this->delete("exhibit", $exhibit['exhibit_id']);
+        return $this->delete("exhibit", ["exhibit_id" => $exhibit_id]);
     }
 }
