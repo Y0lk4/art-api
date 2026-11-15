@@ -145,14 +145,17 @@ class ExhibitController extends BaseController
 
         $result = $this->exhibits_service->doDeleteExhibit((int) $exhibit_id);
         if ($result->isFailure()) {
-            throw new HttpNotFoundException($request, "No exhibit found for the ID: " . $exhibit_id);
+            return $this->renderJson($response, [
+                "code" => 404,
+                "message" => $result->getMessage(),
+                "errors" => $result->getErrors()
+            ], 404);
         }
 
-        $data = [
+        return $this->renderJson($response, [
             "code" => 200,
-            "message" => "exhibit was Deleted"
-        ];
-
-        return $this->renderJson($response, $data, 200);
+            "message" => $result->getMessage(),
+            "data" => $result->getData()
+        ], 200);
     }
 }
