@@ -29,7 +29,6 @@ return static function (Slim\App $app): void {
     $app->get('/exhibits/objects/{exhibit_object_id}', [ExhibitObjectController::class, 'handleGetByExhibitObjectId']);
     $app->get('/exhibits/{exhibit_id}/objects', [ExhibitObjectController::class, 'handleGetByExhibitId']);
     
-
     $app->get('/artists', [ArtistController::class, 'handleGetArtists']);
     $app->get('/artists/{artist_id}', [ArtistController::class, 'handleGetArtistById']);
 
@@ -42,6 +41,9 @@ return static function (Slim\App $app): void {
         $group->get('', [ArtController::class, 'handleGetArtifacts']);
         $group->get('/{artifact_id}', [ArtController::class, 'handleGetArtifactById']);
     });
+    $app->put('/artists/{artist_id}', [ArtistController::class, 'handleUpdateArtist']);
+    $app->delete('/artists/{artist_id}', [ArtistController::class, 'handleDeleteArtist']);
+
     $artifacts->add(ArtifactAcceptMiddleware::class);
     $artifact_errors = new Slim\Middleware\ErrorMiddleware(
         $app->getCallableResolver(), $app->getResponseFactory(), false, true, true

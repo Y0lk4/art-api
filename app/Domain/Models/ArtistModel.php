@@ -107,4 +107,27 @@ class ArtistModel extends BaseModel
     {
         $this->insert('artist', $artist);
     }
+
+    /**
+     * Updates an existing artist.
+     *
+     * @param int $id Artist ID.
+     * @param array $artist Updated artist data.
+     * @return void
+     */
+    public function updateArtist(int $id, array $artist)
+    {
+        $this->update('artist', $artist, ['artist_id' => $id]);
+    }
+
+    /**
+     * Deletes an artist by ID.
+     *
+     * @param int $id Artist ID.
+     * @return void
+     */
+    public function deleteArtist(int $id)
+    {
+        $this->delete('artist', ['artist_id' => $id]);
+    }
 }

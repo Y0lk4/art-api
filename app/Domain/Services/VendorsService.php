@@ -7,9 +7,8 @@ use LDAP\Result;
 class VendorsService
 {
 public function __construct(
-        private VendorsModel $vendors_model;
-
-) {}
+        private VendorsModel $vendors_model
+        ) {}
         //$this ->vendors_model = $vendors_model;
 
 
@@ -26,11 +25,11 @@ public function __construct(
  {
 
 
-//TODO: Use the Valicomb library to validate your new singleton resources/item
-//code
-// I will ONLY process one item
-$new_vendor =_$new_vendor[0];
-$last_id= 
+        //TODO: Use the Valicomb library to validate your new singleton resources/item
+        //code
+        // I will ONLY process one item
+        $new_vendor = $new_vendor[0];
+        $last_id = $this->vendors_model->insertVendor($new_vendor);
         return Result::success("Hanson was able to create some things!");
 
  }
