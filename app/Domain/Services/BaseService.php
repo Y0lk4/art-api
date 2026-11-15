@@ -110,16 +110,15 @@ abstract class BaseService
      * @param int $max the maximum amount of characters the string can have
      * @return bool
      */
-    public function validateString(array $data, string $parameterName, int $min, int $max): bool 
+    public function validateString(array $data, string $parameterName, int $min, int $max): bool
     {
-        if (!is_string($data[$parameterName]?? null)) {
+        if (!is_string($data[$parameterName] ?? null)) {
             return false;
         }
         $v = $this->v->withData($data);
         $v->rule('lengthBetween', $parameterName, $min, $max);
 
         return $v->validate();
-        
     }
 
     /**
@@ -137,4 +136,3 @@ abstract class BaseService
         return $v->validate();
     }
 }
-

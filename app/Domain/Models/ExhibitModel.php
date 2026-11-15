@@ -158,6 +158,10 @@ class ExhibitModel extends BaseModel
 
     public function deleteExhibit(int $exhibit_id): int
     {
+        //! Deletes the exhibit's linked exhibit_object rows first, otherwise the foreign key blocks the delete.
+        //! The 0 removes the LIMIT so all of the exhibit's objects are deleted, not just one.
+        $this->delete("exhibit_object", ["exhibit_id" => $exhibit_id], 0);
+
         return $this->delete("exhibit", ["exhibit_id" => $exhibit_id]);
     }
 }

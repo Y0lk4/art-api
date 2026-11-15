@@ -2,19 +2,16 @@
 
 namespace App\Controllers;
 
-use App\Helpers\Validator;
 use App\Domain\Services\ExhibitsService;
+use App\Exceptions\HttpValidationException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use App\Domain\Models\ExhibitModel;
 use Slim\Exception\HttpBadRequestException;
 use Slim\Exception\HttpNotFoundException;
-use function DI\string;
 
 class ExhibitController extends BaseController
 {
-
-    public function __construct(private ExhibitModel $exhibit_model, private ExhibitsService $exhibits_service) {}
+    public function __construct(private ExhibitsService $exhibits_service) {}
 
     public function handleGetExhibits(Request $request, Response $response): Response
     {
@@ -58,17 +55,13 @@ class ExhibitController extends BaseController
     public function handleCreateExhibit(Request $request, Response $response): Response
     {
         //* Get/retrieve from the body the representation of the collection to be created.
-        //TODO: Check the null edge case
         $payload = $request->getParsedBody() ?? [];
 
         //* send the new items to service where they handle the validation
         $result = $this->exhibits_service->doCreateExhibit($payload);
+
         if ($result->isFailure()) {
-            return $this->renderJson($response, [
-                "code" => 422,
-                "message" => $result->getMessage(),
-                "errors" => $result->getErrors()
-            ], 422);
+            throw new HttpValidationException($request, implode(' ', $result->getErrors()));
         }
 
         return $this->renderJson($response, [
@@ -80,17 +73,18 @@ class ExhibitController extends BaseController
 
     public function handleUpdateExhibit(Request $request, Response $response, array $args): Response
     {
-        $exhibit_id = $args['exhibit_id'];
-
         $payload = $request->getParsedBody() ?? [];
 
-        $result = $this->exhibits_service->doUpdateExhibit((int) $exhibit_id, $payload);
+        $result = $this->exhibits_service->doUpdateExhibit($args['exhibit_id'], $payload);
+
         if ($result->isFailure()) {
-            return $this->renderJson($response, [
-                "code" => 404,
-                "message" => $result->getMessage(),
-                "errors" => $result->getErrors()
-            ], 404);
+            if ($result->getMessage() === 'The exhibit ID is invalid.') {
+                throw new HttpBadRequestException($request, implode(' ', $result->getErrors()));
+            }
+            if ($result->getMessage() === 'The exhibit was not found.') {
+                throw new HttpNotFoundException($request, implode(' ', $result->getErrors()));
+            }
+            throw new HttpValidationException($request, implode(' ', $result->getErrors()));
         }
 
         return $this->renderJson($response, [
@@ -102,16 +96,14 @@ class ExhibitController extends BaseController
 
     public function handleDeleteExhibit(Request $request, Response $response, array $args): Response
     {
-        $exhibit_id = $args['exhibit_id'];
 
+        $result = $this->exhibits_service->doDeleteExhibit($args['exhibit_id']);
 
-        $result = $this->exhibits_service->doDeleteExhibit((int) $exhibit_id);
         if ($result->isFailure()) {
-            return $this->renderJson($response, [
-                "code" => 404,
-                "message" => $result->getMessage(),
-                "errors" => $result->getErrors()
-            ], 404);
+            if ($result->getMessage() === 'The exhibit ID is invalid.') {
+                throw new HttpBadRequestException($request, implode(' ', $result->getErrors()));
+            }
+            throw new HttpNotFoundException($request, implode(' ', $result->getErrors()));
         }
 
         return $this->renderJson($response, [

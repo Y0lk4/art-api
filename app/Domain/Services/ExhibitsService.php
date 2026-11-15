@@ -167,7 +167,7 @@ class ExhibitsService extends BaseService
         return Result::success('The exhibit was created.');
     }
 
-    public function doUpdateExhibit(int $exhibit_id, array $exhibit): Result
+    public function doUpdateExhibit(mixed $exhibit_id, array $exhibit): Result
     {
         if ($failed = $this->checkExhibitId($exhibit_id)) {
             return $failed;
@@ -178,19 +178,19 @@ class ExhibitsService extends BaseService
             return Result::failure('The exhibit data is invalid.', $errors);
         }
 
-        $this->exhibit_model->updateExhibit($exhibit_id, $exhibit);
+        $this->exhibit_model->updateExhibit((int) $exhibit_id, $exhibit);
 
         return Result::success('The exhibit was updated.');
     }
 
-    public function doDeleteExhibit(int $exhibit_id): Result
+    public function doDeleteExhibit(mixed $exhibit_id): Result
     {
-
         if ($failed = $this->checkExhibitId($exhibit_id)) {
             return $failed;
         }
 
-        $this->exhibit_model->deleteExhibit($exhibit_id);
+        $this->exhibit_model->deleteExhibit((int) $exhibit_id);
+
         return Result::success('The exhibit was deleted.');
     }
 }
