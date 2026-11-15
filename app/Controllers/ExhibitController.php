@@ -54,7 +54,7 @@ class ExhibitController extends BaseController
         return $this->renderJson($response, $exhibits, 200);
     }
 
-    public function handleGetByExhibitId(Request $request, Response $response, $args): Response
+    public function handleGetByExhibitId(Request $request, Response $response, array $args): Response
     {
         $exhibit_id = $args['exhibit_id'];
 
@@ -73,7 +73,7 @@ class ExhibitController extends BaseController
         return $this->renderJson($response, $exhibit, 200);
     }
 
-    public function handleGetByLocationId(Request $request, Response $response, $args): Response
+    public function handleGetByLocationId(Request $request, Response $response, array $args): Response
     {
         $filters = $request->getQueryParams();
         $location_id = $args['location_id'];
@@ -97,7 +97,7 @@ class ExhibitController extends BaseController
     {
         //* Get/retrieve from the body the representation of the collection to be created.
         //TODO: Check the null edge case
-        $payload = $request->getParsedBody();
+        $payload = $request->getParsedBody() ?? [];
 
         //* send the new items to service where they handle the validation
         $result = $this->exhibits_service->doCreateExhibit($payload);
@@ -120,15 +120,15 @@ class ExhibitController extends BaseController
     {
         $exhibit_id = $args['exhibit_id'];
 
-        $payload = $request->getParsedBody();
+        $payload = $request->getParsedBody() ?? [];
 
         $result = $this->exhibits_service->doUpdateExhibit((int) $exhibit_id, $payload);
         if ($result->isFailure()) {
             return $this->renderJson($response, [
-                "code" => 422,
+                "code" => 404,
                 "message" => $result->getMessage(),
                 "errors" => $result->getErrors()
-            ], 422);
+            ], 404);
         }
 
         return $this->renderJson($response, [
