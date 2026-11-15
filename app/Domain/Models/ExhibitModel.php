@@ -146,18 +146,18 @@ class ExhibitModel extends BaseModel
         return $this->paginate($sql, $filter_values);
     }
 
-    public function createExhibit(array $exhibit)
+    public function createExhibit(array $exhibit): string
     {
         return $this->insert("exhibit", $exhibit);
     }
 
-    public function updateExhibit(array $exhibit)
+    public function updateExhibit(int $exhibit_id, array $data): int
     {
-        return $this->update("exhibit", $exhibit, $exhibit['exhibit_id']);
+        return $this->update("exhibit", $data, ["exhibit_id" => $exhibit_id]);
     }
 
-    public function deleteExhibit(array $exhibit)
+    public function deleteExhibit(int $exhibit_id): int
     {
-        return $this->delete("exhibit", $exhibit['exhibit_id']);
+        return $this->delete("exhibit", ["exhibit_id" => $exhibit_id]);
     }
 }
