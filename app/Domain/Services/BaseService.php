@@ -36,22 +36,6 @@ abstract class BaseService
         return $v->validate();
     }
     /**
-     * Validates if a string's length is within the given range.
-     * @param array $data
-     * @param string $parameterName
-     * @param int $min
-     * @param int $max
-     * @return bool|array true if valid, or an array of errors if invalid
-     */
-    public function validateString(array $data, string $parameterName, int $min, int $max): bool | array {
-        $v = $this->v->withData($data);
-
-        $v->rule('required', $parameterName)
-        ->rule('lengthBetween', $parameterName, $min, $max);
-
-        return $v->validate();
-    }
-    /**
      * Summary of validateRange
      * @param array $data
      * @param int $min
@@ -113,6 +97,41 @@ abstract class BaseService
     {
         $v = $this->v->withData($data);
         $v->rule('boolean', $parameterName);
+
+        return $v->validate();
+    }
+
+
+    /**
+     * Summary of validateString
+     * @param array $data the data to validate
+     * @param string $parameterName the name of the field to validate
+     * @param int $min the minimum amount of characters the string can have
+     * @param int $max the maximum amount of characters the string can have
+     * @return bool
+     */
+    public function validateString(array $data, string $parameterName, int $min, int $max): bool
+    {
+        if (!is_string($data[$parameterName] ?? null)) {
+            return false;
+        }
+        $v = $this->v->withData($data);
+        $v->rule('lengthBetween', $parameterName, $min, $max);
+
+        return $v->validate();
+    }
+
+    /**
+     * Summary of validatePattern
+     * @param array $data the data to validate
+     * @param string $parameterName the name of the field to validate
+     * @param string $pattern the pattern the field should match
+     * @return bool
+     */
+    public function validatePattern(array $data, string $parameterName, string $pattern): bool
+    {
+        $v = $this->v->withData($data);
+        $v->rule('regex', $parameterName, $pattern);
 
         return $v->validate();
     }

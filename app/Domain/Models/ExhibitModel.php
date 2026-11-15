@@ -25,7 +25,7 @@ class ExhibitModel extends BaseModel
         $sortBy = $filters['sort'] ?? 'exhibit_id';
         $order = $filters['order'] ?? 'ASC';
 
-        $validOrders = ['asc','desc'];
+        $validOrders = ['asc', 'desc'];
         $order = strtoupper($order);
 
         $sortValues = [
@@ -89,9 +89,9 @@ class ExhibitModel extends BaseModel
     public function getExhibitById(int $id): array | false
     {
         // either use ? or named placeholders, named placeholders are preferred cuz its clearer
-        $sql = 'SELECT e.*, l.country_code 
-                FROM exhibit e 
-                LEFT JOIN location l ON e.location_id = l.location_id 
+        $sql = 'SELECT e.*, l.country_code
+                FROM exhibit e
+                LEFT JOIN location l ON e.location_id = l.location_id
                 WHERE e.exhibit_id = :exhibit_id';
 
         //fetchSingle returns mixed, mixed returns an array of boolean
@@ -106,19 +106,19 @@ class ExhibitModel extends BaseModel
     public function getExhibitsByLocationId(int $id, array $filters): array | false
     {
         // either use ? or named placeholders, named placeholders are preferred cuz its clearer
-        $sql = 'SELECT e.*, l.country_code 
-                FROM exhibit e 
-                LEFT JOIN location l ON e.location_id = l.location_id 
+        $sql = 'SELECT e.*, l.country_code
+                FROM exhibit e
+                LEFT JOIN location l ON e.location_id = l.location_id
                 WHERE e.location_id = :location_id';
 
         $filter_values = [
-        'location_id' => $id
+            'location_id' => $id
         ];
 
         $sortBy = $filters['sort'] ?? 'exhibit_id';
         $order = $filters['order'] ?? 'ASC';
 
-        $validOrders = ['asc','desc'];
+        $validOrders = ['asc', 'desc'];
         $order = strtoupper($order);
 
         $sortValues = [
@@ -143,11 +143,25 @@ class ExhibitModel extends BaseModel
 
         $sql .= " ORDER BY {$sortValues[$sortBy]} {$order}";
 
-        return $this->paginate($sql,$filter_values);
+        return $this->paginate($sql, $filter_values);
     }
 
-    public function createExhibit(array $exhibit)
+    public function createExhibit(array $exhibit): string
     {
         return $this->insert("exhibit", $exhibit);
+    }
+
+    public function updateExhibit(int $exhibit_id, array $data): int
+    {
+        return $this->update("exhibit", $data, ["exhibit_id" => $exhibit_id]);
+    }
+
+    public function deleteExhibit(int $exhibit_id): int
+    {
+        //! Deletes the exhibit's linked exhibit_object rows first, otherwise the foreign key blocks the delete.
+        //! The 0 removes the LIMIT so all of the exhibit's objects are deleted, not just one.
+        $this->delete("exhibit_object", ["exhibit_id" => $exhibit_id], 0);
+
+        return $this->delete("exhibit", ["exhibit_id" => $exhibit_id]);
     }
 }

@@ -22,18 +22,28 @@ return static function (Slim\App $app): void {
     //* ROUTE: GET /
     $app->get('/', [AboutController::class, 'handleAboutWebService']);
     $app->get('/exhibits', [ExhibitController::class, 'handleGetExhibits']);
-    $app->get('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleGetByExhibitId']);
-    $app->get('/exhibits/{location_id}', [ExhibitController::class, 'handleGetByLocationId']);
+
 
     $app->get('/exhibits/objects', [ExhibitObjectController::class, 'handleGetExhibitObjects']);
+    $app->get('/exhibits/location/{location_id}', [ExhibitController::class, 'handleGetByLocationId']);
+
+
     $app->get('/exhibits/objects/{exhibit_object_id}', [ExhibitObjectController::class, 'handleGetByExhibitObjectId']);
     $app->get('/exhibits/{exhibit_id}/objects', [ExhibitObjectController::class, 'handleGetByExhibitId']);
-    
+
     $app->get('/artists', [ArtistController::class, 'handleGetArtists']);
     $app->get('/artists/{artist_id}', [ArtistController::class, 'handleGetArtistById']);
 
+    $app->get('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleGetByExhibitId']);
+
     //* ROUTE: POST /exhibits
     $app->post('/exhibits', [ExhibitController::class, 'handleCreateExhibit']);
+
+    //*Route: PUT /exhibits
+    $app->put('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleUpdateExhibit']);
+
+    //*Route: Delete/exhibits
+    $app->delete('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleDeleteExhibit']);
 
     //* ROUTE: POST /artists
     $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
@@ -46,7 +56,11 @@ return static function (Slim\App $app): void {
 
     $artifacts->add(ArtifactAcceptMiddleware::class);
     $artifact_errors = new Slim\Middleware\ErrorMiddleware(
-        $app->getCallableResolver(), $app->getResponseFactory(), false, true, true
+        $app->getCallableResolver(),
+        $app->getResponseFactory(),
+        false,
+        true,
+        true
     );
     $artifact_error_handler = $artifact_errors->getDefaultErrorHandler();
     $artifact_error_handler->forceContentType('application/json');
@@ -58,12 +72,14 @@ return static function (Slim\App $app): void {
         ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     });
     $artifacts->add($artifact_errors);
+    //* ROUTE: POST /artists
+    $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
 
     //* NOTE: callback naming pattern: handle<ActionName>, e.g. handleGetPlayers
     //* ROUTE: GET /players
     //$app->get('/players', [PlayersController::class, 'handleGetPlayers']);
 
-//* ROUTE: POST /ART
+    //* ROUTE: POST /ART
 
     $app->post("/art", [ArtController::class, 'handleCreateArt']);
 
@@ -99,13 +115,17 @@ return static function (Slim\App $app): void {
     });
 
     //* ROUTE:POST /cultures
-    $app->post("/cultures", [CultureController::class, "handleCreateCultures"]);
+    $app->post("/cultures", [CultureController::class, "handleCreateCulture"]);
+
+    //* ROUTE: PUT /cultures/{culture_id}
+    $app->put("/cultures/{culture_id}", [CultureController::class, "handleUpdateCulture"]);
+
+    //* ROUTE: DELETE /cultures/{culture_id}
+    $app->delete("/cultures/{culture_id}", [CultureController::class, "handleDeleteCulture"]);
 
     //* ROUTE: GET /cultures/{culture_id}/
     $app->get('/cultures', [CultureController::class, 'handleGetCultures']);
     $app->get('/cultures/{culture_id}', [CultureController::class, 'handleGetCultureById']);
     $app->get('/cultures/{culture_id}/anthropology', [CultureController::class, 'handleGetCultureAnthropology']);
     $app->get('/cultures/{culture_id}/timeline', [CultureController::class, 'handleGetCultureTimeline']);
-
-
 };
