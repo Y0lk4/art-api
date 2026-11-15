@@ -114,6 +114,8 @@ paths:
                 code: 200
                 message: The exhibit was updated.
                 data: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -121,7 +123,7 @@ paths:
 
     delete:
       summary: Delete an exhibit
-      description: Deletes the exhibit with the given ID.
+      description: Deletes the exhibit with the given ID, along with its exhibit_object links. The linked artifacts themselves are not deleted.
       parameters:
         - $ref: "#/components/parameters/ExhibitIdPathParam"
       responses:
@@ -135,6 +137,8 @@ paths:
                 code: 200
                 message: The exhibit was deleted.
                 data: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -405,15 +409,20 @@ components:
 
     ErrorResponse:
       type: object
+      description: Error body produced by the custom HttpErrorHandler.
       properties:
         code:
           type: integer
+          description: The HTTP status code.
+        type:
+          type: string
+          description: The exception class name.
         message:
           type: string
-        errors:
-          type: object
-          additionalProperties:
-            type: string
+          description: The specific error message(s).
+        description:
+          type: string
+          description: A general description of the error type.
 
     ExhibitObject:
       type: object
@@ -434,7 +443,16 @@ components:
 
   responses:
     BadRequest:
-      description: Invalid request data, parameter type, or validation failure.
+      description: Invalid request data, parameter type, or ID.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 400
+            type: HttpBadRequestException
+            message: The exhibit ID must be a positive integer.
+            description: The server cannot or will not process the request due to an apparent client error.
     NotFound:
       description: The requested resource could not be found.
       content:
@@ -443,9 +461,9 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
           example:
             code: 404
-            message: The exhibit was not found.
-            errors:
-              exhibit_id: "No exhibit found for the ID: 99"
+            type: HttpNotFoundException
+            message: "No exhibit found for the ID: 99"
+            description: The requested resource could not be found. Please verify the URI and try again.
     ValidationError:
       description: The request body is empty or failed validation.
       content:
@@ -454,6 +472,6 @@ components:
             $ref: "#/components/schemas/ErrorResponse"
           example:
             code: 422
-            message: The exhibit data is invalid.
-            errors:
-              exhibit_name: exhibit_name is required and must be a string of 1 to 150 characters.
+            type: HttpValidationException
+            message: exhibit_name is required and must be a string of 1 to 150 characters.
+            description: The server cannot process the contained instructions.
