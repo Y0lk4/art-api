@@ -49,6 +49,9 @@ return static function (Slim\App $app): void {
     $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
     $artifacts = $app->group('/artifacts', function (Slim\Routing\RouteCollectorProxy $group) {
         $group->get('', [ArtController::class, 'handleGetArtifacts']);
+        $group->post('', [ArtController::class, 'handleCreateArt']);
+        $group->put('/{artifact_id}', [ArtController::class, 'handleUpdateArtifact']);
+        $group->delete('/{artifact_id}', [ArtController::class, 'handleDeleteArtifact']);
         $group->get('/{artifact_id}', [ArtController::class, 'handleGetArtifactById']);
     });
     $app->put('/artists/{artist_id}', [ArtistController::class, 'handleUpdateArtist']);
@@ -72,21 +75,11 @@ return static function (Slim\App $app): void {
         ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     });
     $artifacts->add($artifact_errors);
-    //* ROUTE: POST /artists
-    $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
+
 
     //* NOTE: callback naming pattern: handle<ActionName>, e.g. handleGetPlayers
     //* ROUTE: GET /players
     //$app->get('/players', [PlayersController::class, 'handleGetPlayers']);
-
-    //* ROUTE: POST /ART
-
-    $app->post("/art", [ArtController::class, 'handleCreateArt']);
-
-
-
-
-
 
     //* ROUTE: GET /ping
     $app->get('/ping', function (Request $request, Response $response, $args) {
