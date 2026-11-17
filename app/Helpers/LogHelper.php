@@ -41,7 +41,7 @@ class LogHelper
 
     public static function logError(Request $request, Response $response): Response
     {
-        $logger = new Logger('access');
+        $logger = new Logger('error');
         $handler = (new StreamHandler(APP_BASE_PATH . '/var/logs/error.log', Level::Info));
         $logger->setTimezone(new \DateTimeZone('America/Toronto'));
         $dateFormat = "Y-m-d H:i:s";
