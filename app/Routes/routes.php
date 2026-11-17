@@ -9,6 +9,7 @@ use App\Controllers\CultureController;
 use App\Helpers\DateTimeHelper;
 use App\Controllers\ExhibitObjectController;
 use App\Controllers\ArtistController;
+use App\Helpers\LogHelper;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Controllers\ArtController;
@@ -22,6 +23,9 @@ return static function (Slim\App $app): void {
     //* ROUTE: GET /
     $app->get('/', [AboutController::class, 'handleAboutWebService']);
     $app->get('/exhibits', [ExhibitController::class, 'handleGetExhibits']);
+
+    $app->get('/log-access', [LogHelper::class, 'logAccess']);
+    $app->get('/log-error', [LogHelper::class, 'logError']);
 
 
     $app->get('/exhibits/objects', [ExhibitObjectController::class, 'handleGetExhibitObjects']);
