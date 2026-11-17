@@ -42,7 +42,7 @@ class LogHelper
     public static function logError(Request $request, Response $response): Response
     {
         $logger = new Logger('error');
-        $handler = (new StreamHandler(APP_BASE_PATH . '/var/logs/error.log', Level::Info));
+        $handler = (new StreamHandler(APP_BASE_PATH . '/var/logs/error.log', Level::Error));
         $logger->setTimezone(new \DateTimeZone('America/Toronto'));
         $dateFormat = "Y-m-d H:i:s";
         $output = "[%datetime%] %channel%.%level_name%: %message% %context%\n";
