@@ -7,7 +7,9 @@ use App\Helpers\Core\Result;
 
 class CulturesService extends BaseService
 {
-    public function __construct(private CultureModel $cultures_model) {}
+    public function __construct(private CultureModel $cultures_model) {
+        parent::__construct();
+    }
 
 
     /**
