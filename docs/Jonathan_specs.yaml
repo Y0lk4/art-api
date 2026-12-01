@@ -12,29 +12,39 @@ paths:
   /exhibits:
     get:
       summary: Retrieve a list of exhibits
-      description: Fetches exhibits with optional filtering, sorting, pagination, and location-based filters.
+      description: |
+        Fetches exhibits with optional filtering, sorting and pagination. All filters are combined with AND.
+        An invalid filter, sort or order value returns 400.
+
+        Example requests:
+        - `GET /exhibits?page=2&page_size=5`
+        - `GET /exhibits?visibility=public&views_min=500&sort=view_count&order=desc`
+        - `GET /exhibits?name=art&location_id=1&created_after=2026-01-01&sort=name&order=asc&page=1&page_size=10`
       parameters:
         - $ref: "#/components/parameters/NameQuery"
         - $ref: "#/components/parameters/VisibilityQuery"
         - $ref: "#/components/parameters/LocationIdQuery"
         - name: created_after
           in: query
-          description: Filter exhibits created after this ISO 8601 date-time
+          description: Only exhibits created on or after this ISO 8601 date (2026-01-01) or date-time (2026-01-01T10:00:00).
           schema:
             type: string
             format: date-time
+          example: "2026-01-01"
         - name: views_min
           in: query
-          description: Minimum view count filter
+          description: Only exhibits with at least this many views.
           schema:
             type: integer
-            minimum: 0
+            minimum: 1
+          example: 500
         - name: views_max
           in: query
-          description: Maximum view count filter
+          description: Only exhibits with at most this many views.
           schema:
             type: integer
-            minimum: 0
+            minimum: 1
+          example: 2000
         - $ref: "#/components/parameters/ExhibitSortQuery"
         - $ref: "#/components/parameters/OrderQuery"
         - $ref: "#/components/parameters/PageQuery"
@@ -45,9 +55,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Exhibit"
+                $ref: "#/components/schemas/ExhibitListResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
 
@@ -145,8 +153,14 @@ paths:
   /exhibits/location/{location_id}:
     get:
       summary: Get exhibits by location ID
+      description: |
+        Returns the exhibits at the given location. Returns 404 when the location has no exhibits.
+
+        Example request: `GET /exhibits/location/1?sort=view_count&order=desc&page=1&page_size=5`
       parameters:
         - $ref: "#/components/parameters/LocationIdPathParam"
+        - $ref: "#/components/parameters/ExhibitSortQuery"
+        - $ref: "#/components/parameters/OrderQuery"
         - $ref: "#/components/parameters/PageQuery"
         - $ref: "#/components/parameters/PageSizeQuery"
       responses:
@@ -155,9 +169,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Exhibit"
+                $ref: "#/components/schemas/ExhibitListResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -199,9 +211,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ExhibitObject"
+                $ref: "#/components/schemas/ExhibitObjectListResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
 
@@ -225,8 +235,11 @@ paths:
   /exhibits/{exhibit_id}/objects:
     get:
       summary: Get exhibit objects by exhibit ID
+      description: "Example request: `GET /exhibits/1/objects?sort=display_order&order=asc&page=1&page_size=5`"
       parameters:
         - $ref: "#/components/parameters/ExhibitIdPathParam"
+        - $ref: "#/components/parameters/ExhibitObjectSortQuery"
+        - $ref: "#/components/parameters/OrderQuery"
         - $ref: "#/components/parameters/PageQuery"
         - $ref: "#/components/parameters/PageSizeQuery"
       responses:
@@ -235,9 +248,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ExhibitObject"
+                $ref: "#/components/schemas/ExhibitObjectListResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
@@ -248,41 +259,53 @@ components:
     PageQuery:
       name: page
       in: query
-      description: Page number for pagination
+      description: Page number for pagination, starting at 1.
       schema:
         type: integer
+        minimum: 1
         default: 1
+      example: 1
     PageSizeQuery:
       name: page_size
       in: query
-      description: Number of items per page
+      description: Number of items per page.
       schema:
         type: integer
+        minimum: 1
         default: 10
+      example: 5
     OrderQuery:
       name: order
       in: query
-      description: Sort direction
+      description: Sort direction (case-insensitive).
       schema:
         type: string
         enum: [asc, desc]
         default: asc
+      example: desc
     NameQuery:
       name: name
       in: query
+      description: Partial, case-insensitive match on exhibit_name.
       schema:
         type: string
+      example: art
     VisibilityQuery:
       name: visibility
       in: query
+      description: Only exhibits with this visibility.
       schema:
         type: string
-        enum: [public, private]
+        enum: [public, private, unlisted]
+      example: public
     LocationIdQuery:
       name: location_id
       in: query
+      description: Only exhibits at this location.
       schema:
         type: integer
+        minimum: 1
+      example: 1
     ExhibitIdPathParam:
       name: exhibit_id
       in: path
@@ -304,6 +327,7 @@ components:
     ExhibitSortQuery:
       name: sort
       in: query
+      description: Field to sort by (lowercase). "name" sorts by exhibit_name.
       schema:
         type: string
         enum:
@@ -338,11 +362,13 @@ components:
         exhibit_name:
           type: string
         description:
-          type: string
+          type: [string, "null"]
         is_public:
-          type: boolean
+          type: integer
+          enum: [0, 1]
+          description: 1 when the exhibit is public, 0 otherwise.
         cover_image_url:
-          type: string
+          type: [string, "null"]
         visibility:
           type: string
           enum: [private, public, unlisted]
@@ -359,6 +385,11 @@ components:
 
     ExhibitInput:
       type: object
+      description: >-
+        Only the fields below are accepted; any other field (including exhibit_id, view_count,
+        created_at and updated_at) returns 422. user_id and location_id must refer to an existing
+        user and location, otherwise 422.
+      additionalProperties: false
       required:
         - user_id
         - location_id
@@ -380,6 +411,7 @@ components:
         is_public:
           type: boolean
           default: false
+          description: Also accepts "true"/"false", 1/0 and "yes"/"no". Stored as 1 or 0.
         cover_image_url:
           type: string
           minLength: 1
@@ -433,13 +465,67 @@ components:
           type: integer
         object_id:
           type: integer
-        is_featured:
-          type: boolean
         display_order:
           type: integer
+        personal_note:
+          type: [string, "null"]
         added_at:
           type: string
           format: date-time
+        is_featured:
+          type: integer
+          enum: [0, 1]
+          description: 1 when the object is featured, 0 otherwise.
+        highlight_color:
+          type: [string, "null"]
+          maxLength: 20
+        tag:
+          type: [string, "null"]
+          enum: [favorite, to_research, loaned, archived, null]
+        updated_at:
+          type: string
+          format: date-time
+
+    PaginationMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total number of items matching the request.
+        offset:
+          type: integer
+        current_page:
+          type: integer
+        page_size:
+          type: integer
+        total_pages:
+          type: integer
+      example:
+        total: 10
+        offset: 0
+        current_page: 1
+        page_size: 2
+        total_pages: 5
+
+    ExhibitListResponse:
+      type: object
+      properties:
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Exhibit"
+
+    ExhibitObjectListResponse:
+      type: object
+      properties:
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExhibitObject"
 
   responses:
     BadRequest:

@@ -146,6 +146,16 @@ class ExhibitModel extends BaseModel
         return $this->paginate($sql, $filter_values);
     }
 
+    public function userExists(int $user_id): bool
+    {
+        return $this->fetchSingle('SELECT 1 FROM user WHERE user_id = :user_id', ['user_id' => $user_id]) !== false;
+    }
+
+    public function locationExists(int $location_id): bool
+    {
+        return $this->fetchSingle('SELECT 1 FROM location WHERE location_id = :location_id', ['location_id' => $location_id]) !== false;
+    }
+
     public function createExhibit(array $exhibit): string
     {
         return $this->insert("exhibit", $exhibit);

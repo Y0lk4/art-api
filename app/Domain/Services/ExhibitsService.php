@@ -43,9 +43,19 @@ class ExhibitsService extends BaseService
         return $exhibit;
     }
 
+    //* The only fields a client may send in a POST/PUT body.
+    //* exhibit_id, view_count, created_at and updated_at are set by the database.
+    private const WRITABLE_FIELDS = ['user_id', 'location_id', 'exhibit_name', 'description', 'is_public', 'visibility', 'cover_image_url'];
+
     private function validateExhibit(array $exhibit): array
     {
         $errors = [];
+
+        //! Every body field goes straight into the SQL, so anything else would crash the query.
+        $unknown = array_diff(array_keys($exhibit), self::WRITABLE_FIELDS);
+        if (!empty($unknown)) {
+            $errors['fields'] = 'These fields are unknown or read-only: ' . implode(', ', $unknown) . '.';
+        }
 
         if (!$this->validateID($exhibit, 'user_id')) {
             $errors['user_id'] = 'user_id is required and must be a positive integer.';
@@ -74,6 +84,15 @@ class ExhibitsService extends BaseService
         // checks if its set first before validating since this is optional
         if (isset($exhibit['cover_image_url']) && !$this->validateString($exhibit, 'cover_image_url', 1, 500)) {
             $errors['cover_image_url'] = 'cover_image_url must be a string of 1 to 500 characters.';
+        }
+
+        //* Only checks the database once the IDs are valid, so the foreign keys never fail.
+        if (!isset($errors['user_id']) && !$this->exhibit_model->userExists((int) $exhibit['user_id'])) {
+            $errors['user_id'] = 'No user found for the ID: ' . $exhibit['user_id'] . '.';
+        }
+
+        if (!isset($errors['location_id']) && !$this->exhibit_model->locationExists((int) $exhibit['location_id'])) {
+            $errors['location_id'] = 'No location found for the ID: ' . $exhibit['location_id'] . '.';
         }
 
         return $errors;
@@ -107,19 +126,34 @@ class ExhibitsService extends BaseService
     }
 
     /**
-     * Checks the sort and order query params so a bad value returns a 400
-     * instead of reaching the model and crashing with a 500.
+     * Checks the query params shared by both exhibit list routes:
+     * no array values (?x[]=1), plus page, page_size, sort and order.
+     * A bad value returns a 400 instead of reaching the model and crashing with a 500.
      */
-    private function validateSortAndOrder(array $filters): array
+    private function validateListParams(array $filters): array
     {
         $errors = [];
+
+        //! ?order[]=asc makes the value an array, which crashes string functions
+        foreach ($filters as $field => $value) {
+            if (is_array($value)) {
+                $errors[$field] = $field . ' must be a single value, not an array.';
+            }
+        }
+
+        foreach (['page', 'page_size'] as $field) {
+            if (!isset($errors[$field]) && isset($filters[$field]) && !$this->validateID($filters, $field)) {
+                $errors[$field] = $field . ' must be a positive integer.';
+            }
+        }
+
         $sortFields = ['exhibit_id', 'location_id', 'visibility', 'created_at', 'view_count', 'name'];
 
-        if (isset($filters['sort']) && !in_array($filters['sort'], $sortFields, true)) {
+        if (!isset($errors['sort']) && isset($filters['sort']) && !in_array($filters['sort'], $sortFields, true)) {
             $errors['sort'] = 'sort must be one of: ' . implode(', ', $sortFields) . '.';
         }
 
-        if (isset($filters['order']) && !in_array(strtolower($filters['order']), ['asc', 'desc'], true)) {
+        if (!isset($errors['order']) && isset($filters['order']) && !in_array(strtolower($filters['order']), ['asc', 'desc'], true)) {
             $errors['order'] = 'order must be one of: asc, desc.';
         }
 
@@ -128,23 +162,29 @@ class ExhibitsService extends BaseService
 
     public function doGetExhibits(array $filters): Result
     {
-        $errors = [];
+        $errors = $this->validateListParams($filters);
 
-        if (!$this->isInArray($filters, 'visibility', ['public', 'private', 'unlisted'])) {
+        if (!isset($errors['visibility']) && !$this->isInArray($filters, 'visibility', ['public', 'private', 'unlisted'])) {
             $errors['visibility'] = 'visibility must be one of: public, private, unlisted.';
         }
 
-        foreach (['location_id', 'views_min', 'views_max', 'page', 'page_size'] as $field) {
-            if (isset($filters[$field]) && !$this->validateID($filters, $field)) {
+        foreach (['location_id', 'views_min', 'views_max'] as $field) {
+            if (!isset($errors[$field]) && isset($filters[$field]) && !$this->validateID($filters, $field)) {
                 $errors[$field] = $field . ' must be a positive integer.';
             }
         }
 
-        if (isset($filters['created_after']) && strtotime($filters['created_after']) === false) {
-            $errors['created_after'] = 'created_after must be a valid ISO 8601 date-time.';
-        }
+        // since strtotime understands yesterday but mysql doesn't, so they can't compare
+        // this will enforce a YYYY-MM-DD format so that will not happen
+        if (!isset($errors['created_after']) && isset($filters['created_after'])) {
+            $timestamp = strtotime($filters['created_after']);
 
-        $errors = array_merge($errors, $this->validateSortAndOrder($filters));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}/', $filters['created_after']) || $timestamp === false) {
+                $errors['created_after'] = 'created_after must be a valid ISO 8601 date or date-time, e.g. 2026-01-01 or 2026-01-01T10:00:00.';
+            } else {
+                $filters['created_after'] = date('Y-m-d H:i:s', $timestamp);
+            }
+        }
 
         if (!empty($errors)) {
             return Result::failure('The filters are invalid.', $errors);
@@ -170,12 +210,12 @@ class ExhibitsService extends BaseService
             ]);
         }
 
-        $errors = $this->validateSortAndOrder($filters);
+        $errors = $this->validateListParams($filters);
         if (!empty($errors)) {
             return Result::failure('The filters are invalid.', $errors);
         }
 
-        $exhibits =$this->exhibit_model->getExhibitsByLocationId((int) $location_id, $filters);
+        $exhibits = $this->exhibit_model->getExhibitsByLocationId((int) $location_id, $filters);
 
         if (empty($exhibits['data'])) {
             return Result::failure('The exhibit was not found.', [
