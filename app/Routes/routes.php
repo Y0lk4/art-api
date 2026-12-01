@@ -9,6 +9,7 @@ use App\Controllers\CultureController;
 use App\Helpers\DateTimeHelper;
 use App\Controllers\ExhibitObjectController;
 use App\Controllers\ArtistController;
+use App\Helpers\LogHelper;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Controllers\ArtController;
@@ -23,6 +24,9 @@ return static function (Slim\App $app): void {
     $app->get('/', [AboutController::class, 'handleAboutWebService']);
     $app->get('/exhibits', [ExhibitController::class, 'handleGetExhibits']);
 
+    $app->get('/log-access', [LogHelper::class, 'logAccess']);
+    $app->get('/log-error', [LogHelper::class, 'logError']);
+
 
     $app->get('/exhibits/objects', [ExhibitObjectController::class, 'handleGetExhibitObjects']);
     $app->get('/exhibits/location/{location_id}', [ExhibitController::class, 'handleGetByLocationId']);
@@ -30,7 +34,6 @@ return static function (Slim\App $app): void {
 
     $app->get('/exhibits/objects/{exhibit_object_id}', [ExhibitObjectController::class, 'handleGetByExhibitObjectId']);
     $app->get('/exhibits/{exhibit_id}/objects', [ExhibitObjectController::class, 'handleGetByExhibitId']);
-
 
     $app->get('/artists', [ArtistController::class, 'handleGetArtists']);
     $app->get('/artists/{artist_id}', [ArtistController::class, 'handleGetArtistById']);
@@ -41,17 +44,23 @@ return static function (Slim\App $app): void {
     $app->post('/exhibits', [ExhibitController::class, 'handleCreateExhibit']);
 
     //*Route: PUT /exhibits
-    $app->put('/exhibits', [ExhibitController::class, 'handleUpdateExhibit']);
+    $app->put('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleUpdateExhibit']);
 
     //*Route: Delete/exhibits
-    $app->delete('/exhibits', [ExhibitController::class, 'handleDeleteExhibit']);
+    $app->delete('/exhibits/{exhibit_id}', [ExhibitController::class, 'handleDeleteExhibit']);
 
     //* ROUTE: POST /artists
     $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
     $artifacts = $app->group('/artifacts', function (Slim\Routing\RouteCollectorProxy $group) {
         $group->get('', [ArtController::class, 'handleGetArtifacts']);
+        $group->post('', [ArtController::class, 'handleCreateArt']);
+        $group->put('/{artifact_id}', [ArtController::class, 'handleUpdateArtifact']);
+        $group->delete('/{artifact_id}', [ArtController::class, 'handleDeleteArtifact']);
         $group->get('/{artifact_id}', [ArtController::class, 'handleGetArtifactById']);
     });
+    $app->put('/artists/{artist_id}', [ArtistController::class, 'handleUpdateArtist']);
+    $app->delete('/artists/{artist_id}', [ArtistController::class, 'handleDeleteArtist']);
+
     $artifacts->add(ArtifactAcceptMiddleware::class);
     $artifact_errors = new Slim\Middleware\ErrorMiddleware(
         $app->getCallableResolver(),
@@ -70,21 +79,11 @@ return static function (Slim\App $app): void {
         ], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     });
     $artifacts->add($artifact_errors);
-    //* ROUTE: POST /artists
-    $app->post('/artists', [ArtistController::class, 'handleCreateArtist']);
+
 
     //* NOTE: callback naming pattern: handle<ActionName>, e.g. handleGetPlayers
     //* ROUTE: GET /players
     //$app->get('/players', [PlayersController::class, 'handleGetPlayers']);
-
-    //* ROUTE: POST /ART
-
-    $app->post("/art", [ArtController::class, 'handleCreateArt']);
-
-
-
-
-
 
     //* ROUTE: GET /ping
     $app->get('/ping', function (Request $request, Response $response, $args) {

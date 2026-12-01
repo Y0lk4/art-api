@@ -14,9 +14,9 @@ paths:
       summary: Retrieve a list of exhibits
       description: Fetches exhibits with optional filtering, sorting, pagination, and location-based filters.
       parameters:
-        - $ref: '#/components/parameters/NameQuery'
-        - $ref: '#/components/parameters/VisibilityQuery'
-        - $ref: '#/components/parameters/LocationIdQuery'
+        - $ref: "#/components/parameters/NameQuery"
+        - $ref: "#/components/parameters/VisibilityQuery"
+        - $ref: "#/components/parameters/LocationIdQuery"
         - name: created_after
           in: query
           description: Filter exhibits created after this ISO 8601 date-time
@@ -35,74 +35,133 @@ paths:
           schema:
             type: integer
             minimum: 0
-        - $ref: '#/components/parameters/ExhibitSortQuery'
-        - $ref: '#/components/parameters/OrderQuery'
-        - $ref: '#/components/parameters/PageQuery'
-        - $ref: '#/components/parameters/PageSizeQuery'
+        - $ref: "#/components/parameters/ExhibitSortQuery"
+        - $ref: "#/components/parameters/OrderQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
       responses:
-        '200':
+        "200":
           description: Successful response containing a paginated list of exhibits.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Exhibit'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                  $ref: "#/components/schemas/Exhibit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
     post:
       summary: Create a new exhibit
+      description: Validates and creates a single exhibit. created_at, updated_at and view_count are set by the database.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ExhibitInput'
+              $ref: "#/components/schemas/ExhibitInput"
       responses:
-        '201':
+        "201":
           description: Exhibit created successfully.
-        '400':
-          $ref: '#/components/responses/BadRequest'
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+              example:
+                code: 201
+                message: The exhibit was created.
+                data: null
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /exhibits/{exhibit_id}:
     get:
       summary: Get exhibit details by exhibit ID
       description: Returns a single exhibit record matched by its ID.
       parameters:
-        - $ref: '#/components/parameters/ExhibitIdPathParam'
+        - $ref: "#/components/parameters/ExhibitIdPathParam"
       responses:
-        '200':
+        "200":
           description: Found exhibit details.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Exhibit'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/Exhibit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      summary: Update an existing exhibit
+      description: Replaces the exhibit's data. The full exhibit must be sent, since the same required fields as create apply.
+      parameters:
+        - $ref: "#/components/parameters/ExhibitIdPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExhibitInput"
+      responses:
+        "200":
+          description: Exhibit updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+              example:
+                code: 200
+                message: The exhibit was updated.
+                data: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+    delete:
+      summary: Delete an exhibit
+      description: Deletes the exhibit with the given ID, along with its exhibit_object links. The linked artifacts themselves are not deleted.
+      parameters:
+        - $ref: "#/components/parameters/ExhibitIdPathParam"
+      responses:
+        "200":
+          description: Exhibit deleted successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+              example:
+                code: 200
+                message: The exhibit was deleted.
+                data: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /exhibits/location/{location_id}:
     get:
       summary: Get exhibits by location ID
       parameters:
-        - $ref: '#/components/parameters/LocationIdPathParam'
-        - $ref: '#/components/parameters/PageQuery'
-        - $ref: '#/components/parameters/PageSizeQuery'
+        - $ref: "#/components/parameters/LocationIdPathParam"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
       responses:
-        '200':
+        "200":
           description: List of exhibits at the specified location.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Exhibit'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/Exhibit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /exhibits/objects:
     get:
@@ -130,59 +189,59 @@ paths:
           schema:
             type: string
             format: date-time
-        - $ref: '#/components/parameters/ExhibitObjectSortQuery'
-        - $ref: '#/components/parameters/OrderQuery'
-        - $ref: '#/components/parameters/PageQuery'
-        - $ref: '#/components/parameters/PageSizeQuery'
+        - $ref: "#/components/parameters/ExhibitObjectSortQuery"
+        - $ref: "#/components/parameters/OrderQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
       responses:
-        '200':
+        "200":
           description: Successful response returning a list of exhibit objects.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ExhibitObject'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                  $ref: "#/components/schemas/ExhibitObject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
   /exhibits/objects/{exhibit_object_id}:
     get:
       summary: Get exhibit object by ID
       parameters:
-        - $ref: '#/components/parameters/ExhibitObjectIdPathParam'
+        - $ref: "#/components/parameters/ExhibitObjectIdPathParam"
       responses:
-        '200':
+        "200":
           description: Successful response with exhibit object details.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExhibitObject'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/ExhibitObject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /exhibits/{exhibit_id}/objects:
     get:
       summary: Get exhibit objects by exhibit ID
       parameters:
-        - $ref: '#/components/parameters/ExhibitIdPathParam'
-        - $ref: '#/components/parameters/PageQuery'
-        - $ref: '#/components/parameters/PageSizeQuery'
+        - $ref: "#/components/parameters/ExhibitIdPathParam"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
       responses:
-        '200':
+        "200":
           description: List of objects belonging to the exhibit.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/ExhibitObject'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                  $ref: "#/components/schemas/ExhibitObject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
 components:
   parameters:
@@ -247,14 +306,23 @@ components:
       in: query
       schema:
         type: string
-        enum: [exhibit_id, location_id, visibility, created_at, view_count, name]
+        enum:
+          [exhibit_id, location_id, visibility, created_at, view_count, name]
         default: exhibit_id
     ExhibitObjectSortQuery:
       name: sort
       in: query
       schema:
         type: string
-        enum: [exhibit_object_id, exhibit_id, object_id, display_order, added_at, updated_at]
+        enum:
+          [
+            exhibit_object_id,
+            exhibit_id,
+            object_id,
+            display_order,
+            added_at,
+            updated_at,
+          ]
         default: exhibit_object_id
 
   schemas:
@@ -271,12 +339,23 @@ components:
           type: string
         description:
           type: string
+        is_public:
+          type: boolean
+        cover_image_url:
+          type: string
         visibility:
           type: string
-          enum: [public, private]
+          enum: [private, public, unlisted]
         created_at:
           type: string
           format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        view_count:
+          type: integer
+        country_code:
+          type: string
 
     ExhibitInput:
       type: object
@@ -287,16 +366,63 @@ components:
       properties:
         user_id:
           type: integer
+          minimum: 1
         location_id:
           type: integer
+          minimum: 1
         exhibit_name:
           type: string
+          minLength: 1
+          maxLength: 150
         description:
           type: string
+          maxLength: 65535
+        is_public:
+          type: boolean
+          default: false
+        cover_image_url:
+          type: string
+          minLength: 1
+          maxLength: 500
         visibility:
           type: string
-          enum: [public, private]
-          default: public
+          enum: [private, public, unlisted]
+          default: private
+      example:
+        user_id: 1
+        location_id: 2
+        exhibit_name: Ancient Pottery
+        description: Pottery collection from the Bronze Age.
+        is_public: true
+        cover_image_url: https://example.com/pottery.jpg
+        visibility: public
+
+    SuccessResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        data:
+          type: [object, "null"]
+
+    ErrorResponse:
+      type: object
+      description: Error body produced by the custom HttpErrorHandler.
+      properties:
+        code:
+          type: integer
+          description: The HTTP status code.
+        type:
+          type: string
+          description: The exception class name.
+        message:
+          type: string
+          description: The specific error message(s).
+        description:
+          type: string
+          description: A general description of the error type.
 
     ExhibitObject:
       type: object
@@ -317,6 +443,35 @@ components:
 
   responses:
     BadRequest:
-      description: Invalid request data, parameter type, or validation failure.
+      description: Invalid request data, parameter type, or ID.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 400
+            type: HttpBadRequestException
+            message: The exhibit ID must be a positive integer.
+            description: The server cannot or will not process the request due to an apparent client error.
     NotFound:
       description: The requested resource could not be found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 404
+            type: HttpNotFoundException
+            message: "No exhibit found for the ID: 99"
+            description: The requested resource could not be found. Please verify the URI and try again.
+    ValidationError:
+      description: The request body is empty or failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            code: 422
+            type: HttpValidationException
+            message: exhibit_name is required and must be a string of 1 to 150 characters.
+            description: The server cannot process the contained instructions.
