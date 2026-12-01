@@ -24,6 +24,21 @@ class CultureController extends BaseController
     public function handleGetCultures(Request $request, Response $response): Response
     {
         $filters = $request->getQueryParams();
+        $page = filter_var($filters['page'] ?? 1, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        $page_size = filter_var($filters['page_size'] ?? 5, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        if ($page === false || $page_size === false) {
+            throw new HttpBadRequestException(
+                $request,
+                "page and page_size must be positive integers."
+            );
+        }
+        $this->cultures_model->setPaginationOptions($page, $page_size);
         $cultures = $this->cultures_model->getCultures($filters);
         return $this->renderJson($response, $cultures);
     }
