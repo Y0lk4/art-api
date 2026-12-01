@@ -29,12 +29,12 @@ class ExhibitModel extends BaseModel
         $order = strtoupper($order);
 
         $sortValues = [
-            'exhibit_id' => 'exhibit_id',
-            'location_id' => 'location_id',
-            'visibility' => 'visibility',
-            'created_at' => 'created_at',
-            'view_count' => 'view_count',
-            'name' => 'name'
+            'exhibit_id' => 'e.exhibit_id',
+            'location_id' => 'e.location_id',
+            'visibility' => 'e.visibility',
+            'created_at' => 'e.created_at',
+            'view_count' => 'e.view_count',
+            'name' => 'e.exhibit_name'
         ];
 
         if (!array_key_exists($sortBy, $sortValues)) {
@@ -46,32 +46,32 @@ class ExhibitModel extends BaseModel
         }
 
         if (!empty($exhibit_name)) {
-            $sql .= " AND name LIKE CONCAT('%', :name, '%')";
+            $sql .= " AND e.exhibit_name LIKE CONCAT('%', :name, '%')";
             $filter_values["name"] = $exhibit_name;
         }
 
         if (!empty($visibility)) {
-            $sql .= " AND visibility = :visibility";
+            $sql .= " AND e.visibility = :visibility";
             $filter_values["visibility"] = $visibility;
         }
 
         if (!empty($location_id)) {
-            $sql .= " AND location_id = :location_id";
+            $sql .= " AND e.location_id = :location_id";
             $filter_values["location_id"] = $location_id;
         }
 
         if (!empty($created_after)) {
-            $sql .= " AND created_at >= :created_after";
+            $sql .= " AND e.created_at >= :created_after";
             $filter_values["created_after"] = $created_after;
         }
 
         if (!empty($views_min)) {
-            $sql .= " AND view_count >= :views_min";
+            $sql .= " AND e.view_count >= :views_min";
             $filter_values["views_min"] = $views_min;
         }
 
         if (!empty($views_max)) {
-            $sql .= " AND view_count <= :views_max";
+            $sql .= " AND e.view_count <= :views_max";
             $filter_values["views_max"] = $views_max;
         }
 
@@ -122,12 +122,12 @@ class ExhibitModel extends BaseModel
         $order = strtoupper($order);
 
         $sortValues = [
-            'exhibit_id' => 'exhibit_id',
-            'location_id' => 'location_id',
-            'visibility' => 'visibility',
-            'created_at' => 'created_at',
-            'view_count' => 'view_count',
-            'name' => 'name'
+            'exhibit_id' => 'e.exhibit_id',
+            'location_id' => 'e.location_id',
+            'visibility' => 'e.visibility',
+            'created_at' => 'e.created_at',
+            'view_count' => 'e.view_count',
+            'name' => 'e.exhibit_name'
         ];
 
         if (!array_key_exists($sortBy, $sortValues)) {
@@ -158,8 +158,6 @@ class ExhibitModel extends BaseModel
 
     public function deleteExhibit(int $exhibit_id): int
     {
-        //! Deletes the exhibit's linked exhibit_object rows first, otherwise the foreign key blocks the delete.
-        //! The 0 removes the LIMIT so all of the exhibit's objects are deleted, not just one.
         $this->delete("exhibit_object", ["exhibit_id" => $exhibit_id], 0);
 
         return $this->delete("exhibit", ["exhibit_id" => $exhibit_id]);

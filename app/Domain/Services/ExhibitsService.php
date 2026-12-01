@@ -79,6 +79,16 @@ class ExhibitsService extends BaseService
         return $errors;
     }
 
+    // converts true or false as 1 or 0
+    private function normalizeIsPublic(array $exhibit): array
+    {
+        if (isset($exhibit['is_public'])) {
+            $exhibit['is_public'] = filter_var($exhibit['is_public'], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+        }
+
+        return $exhibit;
+    }
+
     public function checkExhibitId(mixed $exhibit_id): ?Result
     {
         if (!$this->validateID(['exhibit_id' => $exhibit_id], 'exhibit_id')) {
@@ -94,6 +104,26 @@ class ExhibitsService extends BaseService
         }
 
         return null;
+    }
+
+    /**
+     * Checks the sort and order query params so a bad value returns a 400
+     * instead of reaching the model and crashing with a 500.
+     */
+    private function validateSortAndOrder(array $filters): array
+    {
+        $errors = [];
+        $sortFields = ['exhibit_id', 'location_id', 'visibility', 'created_at', 'view_count', 'name'];
+
+        if (isset($filters['sort']) && !in_array($filters['sort'], $sortFields, true)) {
+            $errors['sort'] = 'sort must be one of: ' . implode(', ', $sortFields) . '.';
+        }
+
+        if (isset($filters['order']) && !in_array(strtolower($filters['order']), ['asc', 'desc'], true)) {
+            $errors['order'] = 'order must be one of: asc, desc.';
+        }
+
+        return $errors;
     }
 
     public function doGetExhibits(array $filters): Result
@@ -113,6 +143,8 @@ class ExhibitsService extends BaseService
         if (isset($filters['created_after']) && strtotime($filters['created_after']) === false) {
             $errors['created_after'] = 'created_after must be a valid ISO 8601 date-time.';
         }
+
+        $errors = array_merge($errors, $this->validateSortAndOrder($filters));
 
         if (!empty($errors)) {
             return Result::failure('The filters are invalid.', $errors);
@@ -138,7 +170,12 @@ class ExhibitsService extends BaseService
             ]);
         }
 
-        $exhibits = $this->exhibit_model->getExhibitsByLocationId((int) $location_id, $filters);
+        $errors = $this->validateSortAndOrder($filters);
+        if (!empty($errors)) {
+            return Result::failure('The filters are invalid.', $errors);
+        }
+
+        $exhibits =$this->exhibit_model->getExhibitsByLocationId((int) $location_id, $filters);
 
         if (empty($exhibits['data'])) {
             return Result::failure('The exhibit was not found.', [
@@ -163,7 +200,7 @@ class ExhibitsService extends BaseService
             return Result::failure('The exhibit data is invalid.', $errors);
         }
 
-        $this->exhibit_model->createExhibit($exhibit);
+        $this->exhibit_model->createExhibit($this->normalizeIsPublic($exhibit));
         return Result::success('The exhibit was created.');
     }
 
@@ -178,7 +215,7 @@ class ExhibitsService extends BaseService
             return Result::failure('The exhibit data is invalid.', $errors);
         }
 
-        $this->exhibit_model->updateExhibit((int) $exhibit_id, $exhibit);
+        $this->exhibit_model->updateExhibit((int) $exhibit_id, $this->normalizeIsPublic($exhibit));
 
         return Result::success('The exhibit was updated.');
     }
