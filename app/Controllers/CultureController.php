@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Helpers\Core\AppSettings;
 use GuzzleHttp\Client;
 use App\Domain\Models\CultureModel;
 use App\Domain\Services\CulturesService;
@@ -16,10 +17,8 @@ class CultureController extends BaseController
     public function __construct(
         private CultureModel $cultures_model,
         private CulturesService $cultures_service,
-        private ContainerInterface $container
-    ) {
-        $this->container = $container;
-    }
+        private AppSettings $app_settings
+    ) {}
 
     public function handleGetCultures(Request $request, Response $response): Response
     {
@@ -78,15 +77,16 @@ class CultureController extends BaseController
     public function handleGetCultureTimeline(Request $request, Response $response, array $args): Response
     {
         $client = new Client();
-        $settings = $this->container->get('settings');
-        $apiKey = $settings['harvard_api_key'];
-
+       
 
         $culture_id = $args["culture_id"];
         $culture = $this->cultures_model->getCultureById($culture_id);
         if (empty($culture) || !is_array($culture) && $culture === false) {
             throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
         }
+
+        $apiKey = $this->app_settings->get('harvard_api_key');
+
         $cultureName = $culture['culture_name'];
 
         $apiResponse = $client->request('GET','https://api.harvardartmuseums.org/object',[
