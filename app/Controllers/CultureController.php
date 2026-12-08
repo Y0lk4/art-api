@@ -77,15 +77,16 @@ class CultureController extends BaseController
     public function handleGetCultureTimeline(Request $request, Response $response, array $args): Response
     {
         $client = new Client();
-        $settings = $this->app_settings->get('settings');
-        $apiKey = $settings['harvard_api_key'];
-
+       
 
         $culture_id = $args["culture_id"];
         $culture = $this->cultures_model->getCultureById($culture_id);
         if (empty($culture) || !is_array($culture) && $culture === false) {
             throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
         }
+
+        $apiKey = $this->app_settings->get('harvard_api_key');
+
         $cultureName = $culture['culture_name'];
 
         $apiResponse = $client->request('GET','https://api.harvardartmuseums.org/object',[
