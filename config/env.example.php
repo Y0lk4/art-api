@@ -27,6 +27,7 @@ return function (array $settings): array {
     $settings['db']['username'] = 'root';
     $settings['db']['database'] = 'worldcup';
     $settings['db']['password'] = '';
+    $settings['harvard_api_key'] = 'YOUR_HARVARD_API_KEY_HERE'; // Replace with your actual Harvard Art Museums API key
 
     //TODO: Additional settings/configs can be declared here.
     return $settings;
