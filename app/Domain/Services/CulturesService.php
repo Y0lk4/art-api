@@ -173,7 +173,13 @@ public function doUpdateCultures(int $id, array $updated_cultures): Result
 
     public function doDeleteCultures(int $id): Result
     {
-        $this->cultures_model->deleteCulture($id);
+        $deletedCulture = $this->cultures_model->getCultureById($id);
+        if ($deletedCulture === 0 ) {
+            return Result::failure(
+                "No culture found for the ID: " . $id,
+                ['code' => 'not_found']
+            );
+        }
         return Result::success("Deletion Successful!");
     }
 }

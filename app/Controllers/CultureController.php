@@ -31,6 +31,17 @@ class CultureController extends BaseController
             'options' => ['min_range' => 1],
         ]);
 
+        if (array_key_exists('is_extinct_culture', $filters)) {
+            $filters['is_extinct_culture'] = match ($filters['is_extinct_culture']) {
+                'true','1' => 1,
+                'false','0' => 0,
+                default => throw new HttpBadRequestException(
+                    $request,
+                    "is_extinct_culture must be a boolean value (true/false or 1/0)."
+                ),
+            };
+        }
+
         if ($page === false || $page_size === false) {
             throw new HttpBadRequestException(
                 $request,
@@ -129,6 +140,10 @@ class CultureController extends BaseController
         }
         $result = $this->cultures_service->doUpdateCultures($culture_id, $data);
         if ($result->isFailure()) {
+            $errors = $result->getErrors();
+            if (($errors['code'] ?? null) === 'not_found') {
+                throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
+            }
             throw new HttpBadRequestException($request, $result->getMessage());
         }
         return $this->renderJson($response, ["message" => "Culture updated successfully."], 200);
