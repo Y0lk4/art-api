@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Helpers\Core\AppSettings;
 use GuzzleHttp\Client;
 use App\Domain\Models\CultureModel;
 use App\Domain\Services\CulturesService;
@@ -16,10 +17,8 @@ class CultureController extends BaseController
     public function __construct(
         private CultureModel $cultures_model,
         private CulturesService $cultures_service,
-        private ContainerInterface $container
-    ) {
-        $this->container = $container;
-    }
+        private AppSettings $app_settings
+    ) {}
 
     public function handleGetCultures(Request $request, Response $response): Response
     {
@@ -78,7 +77,7 @@ class CultureController extends BaseController
     public function handleGetCultureTimeline(Request $request, Response $response, array $args): Response
     {
         $client = new Client();
-        $settings = $this->container->get('settings');
+        $settings = $this->app_settings->get('settings');
         $apiKey = $settings['harvard_api_key'];
 
 
