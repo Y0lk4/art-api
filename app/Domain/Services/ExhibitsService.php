@@ -68,6 +68,7 @@ class ExhibitsService extends BaseService
         if (!$this->validateString($exhibit, 'exhibit_name', 1, 150)) {
             $errors['exhibit_name'] = 'exhibit_name is required and must be a string of 1 to 150 characters.';
         }
+        
         // since the description is optional, it checks if its set first, before validating
         if (isset($exhibit['description']) && !$this->validateString($exhibit, 'description', 0, 65535)) {
             $errors['description'] = 'description must be a string of at most 65535 characters.';
@@ -147,7 +148,7 @@ class ExhibitsService extends BaseService
             }
         }
 
-        $sortFields = ['exhibit_id', 'location_id', 'visibility', 'created_at', 'view_count', 'name'];
+        $sortFields = ['exhibit_id', 'location_id', 'visibility', 'created_at', 'view_count', 'exhibit_name'];
 
         if (!isset($errors['sort']) && isset($filters['sort']) && !in_array($filters['sort'], $sortFields, true)) {
             $errors['sort'] = 'sort must be one of: ' . implode(', ', $sortFields) . '.';

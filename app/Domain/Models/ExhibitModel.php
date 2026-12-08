@@ -15,7 +15,7 @@ class ExhibitModel extends BaseModel
         FROM exhibit e LEFT JOIN location l
         ON e.location_id = l.location_id WHERE 1";
 
-        $exhibit_name = $filters["name"] ?? '';
+        $exhibit_name = $filters["exhibit_name"] ?? '';
         $visibility = $filters["visibility"] ?? '';
         $location_id = $filters['location_id'] ?? '';
         $created_after = $filters['created_after'] ?? '';
@@ -34,7 +34,7 @@ class ExhibitModel extends BaseModel
             'visibility' => 'e.visibility',
             'created_at' => 'e.created_at',
             'view_count' => 'e.view_count',
-            'name' => 'e.exhibit_name'
+            'exhibit_name' => 'e.exhibit_name'
         ];
 
         if (!array_key_exists($sortBy, $sortValues)) {
@@ -46,8 +46,8 @@ class ExhibitModel extends BaseModel
         }
 
         if (!empty($exhibit_name)) {
-            $sql .= " AND e.exhibit_name LIKE CONCAT('%', :name, '%')";
-            $filter_values["name"] = $exhibit_name;
+            $sql .= " AND e.exhibit_name LIKE CONCAT('%', :exhibit_name, '%')";
+            $filter_values["exhibit_name"] = $exhibit_name;
         }
 
         if (!empty($visibility)) {
@@ -127,7 +127,7 @@ class ExhibitModel extends BaseModel
             'visibility' => 'e.visibility',
             'created_at' => 'e.created_at',
             'view_count' => 'e.view_count',
-            'name' => 'e.exhibit_name'
+            'exhibit_name' => 'e.exhibit_name'
         ];
 
         if (!array_key_exists($sortBy, $sortValues)) {

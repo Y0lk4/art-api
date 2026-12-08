@@ -12,7 +12,7 @@ info:
     | Artifacts | `/artifacts`, `/artifacts/{artifact_id}` | Fahad |
     | Exhibits | `/exhibits`, `/exhibits/{exhibit_id}`, `/exhibits/location/{location_id}` | Jonathan |
     | Exhibit objects | `/exhibits/objects`, `/exhibits/objects/{exhibit_object_id}`, `/exhibits/{exhibit_id}/objects` | Jonathan |
-    | Cultures | `/cultures`, `/cultures/{culture_id}`, `/cultures/{culture_id}/anthropology`, `/cultures/{culture_id}/timeline` | Adyen |
+    | Cultures | `/cultures`, `/cultures/{culture_id}`, `/cultures/{culture_id}/anthropology`, `/cultures/{culture_id}/timeline` | Adyan |
 
     Each resource currently uses its own pagination and error body format; see the
     schemas referenced by each operation.
@@ -78,8 +78,6 @@ paths:
                     description: Cultures represented in the collection.
                   - uri: http://localhost/art-api/artifacts
                     description: Museum artifacts with filtering, sorting, pagination, and write operations.
-        "406":
-          $ref: "#/components/responses/ArtistNotAcceptable"
         "500":
           $ref: "#/components/responses/ArtistServerError"
 
@@ -88,7 +86,10 @@ paths:
     get:
       tags: [Artists]
       summary: Get all artists
-      description: Gets artists using filters, sorting, and pagination.
+      description: |
+        Gets artists using filters, sorting, and pagination. Invalid sort or zero page size may cause 500.
+
+        Example request: `GET /artists?nationality=Dutch&sort=full_name&order=asc&page=1&page_size=5`
       operationId: getArtists
       parameters:
         - $ref: "#/components/parameters/ArtistFullName"
@@ -103,32 +104,33 @@ paths:
         - $ref: "#/components/parameters/PageSizeQuery"
       responses:
         "200":
-          description: Artists found.
+          description: Successful response containing a paginated list of artists.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Artist"
+                $ref: "#/components/schemas/ArtistList"
               example:
-                - artist_id: 1
-                  full_name: Vincent van Gogh
-                  display_name: Van Gogh
-                  nationality: Dutch
-                  birth_date: "1853-03-30"
-                  death_date: "1890-07-29"
-                  gender: male
-                - artist_id: 2
-                  full_name: Pablo Picasso
-                  display_name: Picasso
-                  nationality: Spanish
-                  birth_date: "1881-10-25"
-                  death_date: "1973-04-08"
-                  gender: male
-        "400":
-          $ref: "#/components/responses/ArtistBadRequest"
-        "406":
-          $ref: "#/components/responses/ArtistNotAcceptable"
+                meta:
+                  total: 2
+                  offset: 0
+                  current_page: 1
+                  page_size: 10
+                  total_pages: 1
+                data:
+                  - artist_id: 1
+                    full_name: Vincent van Gogh
+                    display_name: Van Gogh
+                    nationality: Dutch
+                    birth_date: "1853-03-30"
+                    death_date: "1890-07-29"
+                    gender: male
+                  - artist_id: 2
+                    full_name: Pablo Picasso
+                    display_name: Picasso
+                    nationality: Spanish
+                    birth_date: "1881-10-25"
+                    death_date: "1973-04-08"
+                    gender: male
         "500":
           $ref: "#/components/responses/ArtistServerError"
 
@@ -197,8 +199,6 @@ paths:
           $ref: "#/components/responses/ArtistBadRequest"
         "404":
           $ref: "#/components/responses/ArtistNotFound"
-        "406":
-          $ref: "#/components/responses/ArtistNotAcceptable"
         "500":
           $ref: "#/components/responses/ArtistServerError"
 
@@ -214,7 +214,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ArtistInput"
+              $ref: "#/components/schemas/ArtistUpdate"
             example:
               full_name: Vincent Willem van Gogh
               display_name: Vincent van Gogh
@@ -247,7 +247,7 @@ paths:
     delete:
       tags: [Artists]
       summary: Delete artist
-      description: Deletes an existing artist by ID.
+      description: Deletes an artist by ID; no body required. Deleting an artist linked to other records may fail due to foreign key constraints.
       operationId: deleteArtist
       parameters:
         - $ref: "#/components/parameters/ArtistId"
@@ -262,7 +262,7 @@ paths:
                 code: 200
                 message: Artist deleted.
         "400":
-          $ref: "#/components/responses/ArtistBadRequest"
+          description: Invalid ID or service failure.
         "404":
           $ref: "#/components/responses/ArtistNotFound"
         "500":
@@ -551,7 +551,7 @@ paths:
         Example requests:
         - `GET /exhibits?page=2&page_size=5`
         - `GET /exhibits?visibility=public&views_min=500&sort=view_count&order=desc`
-        - `GET /exhibits?name=art&location_id=1&created_after=2026-01-01&sort=name&order=asc&page=1&page_size=10`
+        - `GET /exhibits?exhibit_name=art&location_id=1&created_after=2026-01-01&sort=exhibit_name&order=asc&page=1&page_size=10`
       parameters:
         - $ref: "#/components/parameters/ExhibitNameQuery"
         - $ref: "#/components/parameters/ExhibitVisibilityQuery"
@@ -1266,7 +1266,7 @@ components:
 
     # ---------------------------------------------------- exhibits
     ExhibitNameQuery:
-      name: name
+      name: exhibit_name
       in: query
       description: Partial, case-insensitive match on exhibit_name.
       schema:
@@ -1309,17 +1309,26 @@ components:
     ExhibitSortQuery:
       name: sort
       in: query
-      description: Field to sort by (lowercase). "name" sorts by exhibit_name.
+      description: Field to sort by (lowercase).
       schema:
         type: string
-        enum: [exhibit_id, location_id, visibility, created_at, view_count, name]
+        enum:
+          [exhibit_id, location_id, visibility, created_at, view_count, exhibit_name]
         default: exhibit_id
     ExhibitObjectSortQuery:
       name: sort
       in: query
       schema:
         type: string
-        enum: [exhibit_object_id, exhibit_id, object_id, display_order, added_at, updated_at]
+        enum:
+          [
+            exhibit_object_id,
+            exhibit_id,
+            object_id,
+            display_order,
+            added_at,
+            updated_at,
+          ]
         default: exhibit_object_id
 
     # ---------------------------------------------------- cultures
@@ -1407,9 +1416,8 @@ components:
           type: [string, "null"]
           description: Artist biography.
         is_anonymous:
-          type: [boolean, "null"]
-          description: Whether the artist is anonymous.
-          examples: [false]
+          type: [integer, boolean, "null"]
+          description: Database boolean flag (whether the artist is anonymous).
         wikidata_url:
           type: [string, "null"]
           maxLength: 255
@@ -1421,7 +1429,7 @@ components:
 
     ArtistInput:
       type: object
-      description: Artist data for creating or updating an artist.
+      description: Artist data for creating an artist.
       required: [full_name]
       properties:
         full_name:
@@ -1432,11 +1440,13 @@ components:
           examples: [Vincent van Gogh]
         display_name:
           type: [string, "null"]
+          minLength: 1
           maxLength: 150
           description: Artist display name.
           examples: [Van Gogh]
         nationality:
           type: [string, "null"]
+          minLength: 1
           maxLength: 100
           description: Artist nationality.
           examples: [Dutch]
@@ -1464,8 +1474,30 @@ components:
           examples: [false]
         wikidata_url:
           type: [string, "null"]
+          minLength: 1
           maxLength: 255
           description: Artist Wikidata URL.
+
+    ArtistUpdate:
+      description: Artist data for updating an artist. Same fields as ArtistInput, plus an optional artist_id.
+      allOf:
+        - $ref: "#/components/schemas/ArtistInput"
+        - type: object
+          properties:
+            artist_id:
+              type: integer
+              description: If supplied, must match the path ID.
+
+    ArtistList:
+      type: object
+      required: [meta, data]
+      properties:
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Artist"
 
     ArtistSuccess:
       type: object
@@ -1479,20 +1511,10 @@ components:
     ArtistError:
       type: object
       description: Artist error body.
-      required: [error]
       properties:
-        error:
-          type: object
-          required: [code, message]
-          properties:
-            code:
-              type: integer
-              description: Error status code.
-              examples: [400]
-            message:
-              type: string
-              description: Error message.
-              examples: [invalid query parameter.]
+        message:
+          type: string
+          description: Error message.
 
     # ---------------------------------------------------- artifacts
     Artifact:
@@ -1871,7 +1893,16 @@ components:
     # ---------------------------------------------------- cultures
     Continent:
       type: string
-      enum: [africa, asia, europe, north_america, south_america, oceania, antarctica]
+      enum:
+        [
+          africa,
+          asia,
+          europe,
+          north_america,
+          south_america,
+          oceania,
+          antarctica,
+        ]
 
     CultureFields:
       type: object
@@ -1940,7 +1971,20 @@ components:
       allOf:
         - $ref: "#/components/schemas/CultureFields"
         - type: object
-          required: [culture_id, culture_name, region, continent, language_family, time_period_start, time_period_end, description, is_extinct_culture, created_at, updated_at]
+          required:
+            [
+              culture_id,
+              culture_name,
+              region,
+              continent,
+              language_family,
+              time_period_start,
+              time_period_end,
+              description,
+              is_extinct_culture,
+              created_at,
+              updated_at,
+            ]
           properties:
             culture_id:
               type: integer
@@ -1985,50 +2029,24 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ArtistError"
-          example:
-            error:
-              code: 400
-              message: invalid query parameter.
     ArtistNotFound:
       description: Artist not found.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ArtistError"
-          example:
-            error:
-              code: 404
-              message: artist not found.
-    ArtistNotAcceptable:
-      description: Unsupported media type.
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ArtistError"
-          example:
-            error:
-              code: 406
-              message: unsupported response type.
     ArtistValidationError:
       description: Artist data failed validation.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ArtistError"
-          example:
-            error:
-              code: 422
-              message: failed to validate artist data.
     ArtistServerError:
       description: Server error.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ArtistError"
-          example:
-            error:
-              code: 500
-              message: internal server error.
 
     # ---------------------------------------------------- artifacts
     ArtifactBadRequest:

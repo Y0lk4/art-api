@@ -48,7 +48,7 @@ class CulturesService extends BaseService
 
     if (isset($new_cultures['language_family'])
         && !($this->validateString($new_cultures, 'language_family', 1, 100)
-            && $this->validatePattern($new_cultures, 'language_family',
+            && $this->validatePattern($new_cultures, 'lanFguage_family',
                 '/^[\p{L}\p{M}\s\p{Pd}]+$/u'))) {
         return Result::failure("Validation failed for language_family");
     }
