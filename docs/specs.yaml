@@ -546,23 +546,35 @@ paths:
       operationId: getExhibits
       description: |
         Fetches exhibits with optional filtering, sorting and pagination. All filters are combined with AND.
-        An invalid filter, sort or order value returns 400.
+        An invalid filter, sort or order value, or a query parameter not listed below, returns 400.
 
         Example requests:
         - `GET /exhibits?page=2&page_size=5`
         - `GET /exhibits?visibility=public&views_min=500&sort=view_count&order=desc`
         - `GET /exhibits?exhibit_name=art&location_id=1&created_after=2026-01-01&sort=exhibit_name&order=asc&page=1&page_size=10`
+        - `GET /exhibits?created_after=2026-01-01&created_before=2026-01-31&sort=created_at&order=desc`
       parameters:
         - $ref: "#/components/parameters/ExhibitNameQuery"
         - $ref: "#/components/parameters/ExhibitVisibilityQuery"
         - $ref: "#/components/parameters/ExhibitLocationIdQuery"
         - name: created_after
           in: query
-          description: Only exhibits created on or after this ISO 8601 date (2026-01-01) or date-time (2026-01-01T10:00:00).
+          description: >-
+            Only exhibits created on or after this date, in YYYY-MM-DD format. Times are not accepted.
+            Other formats and impossible dates such as 2026-02-30 return 400.
           schema:
             type: string
-            format: date-time
+            format: date
           example: "2026-01-01"
+        - name: created_before
+          in: query
+          description: >-
+            Only exhibits created on or before this date (the whole day is included), in YYYY-MM-DD format.
+            Must not be earlier than created_after, otherwise 400.
+          schema:
+            type: string
+            format: date
+          example: "2026-01-31"
         - name: views_min
           in: query
           description: Only exhibits with at least this many views.
@@ -572,7 +584,7 @@ paths:
           example: 500
         - name: views_max
           in: query
-          description: Only exhibits with at most this many views.
+          description: Only exhibits with at most this many views. Must be greater than or equal to views_min, otherwise 400.
           schema:
             type: integer
             minimum: 1
@@ -580,7 +592,7 @@ paths:
         - $ref: "#/components/parameters/ExhibitSortQuery"
         - $ref: "#/components/parameters/OrderQuery"
         - $ref: "#/components/parameters/PageQuery"
-        - $ref: "#/components/parameters/PageSizeQuery"
+        - $ref: "#/components/parameters/ExhibitPageSizeQuery"
       responses:
         "200":
           description: Successful response containing a paginated list of exhibits.
@@ -704,7 +716,7 @@ paths:
         - $ref: "#/components/parameters/ExhibitSortQuery"
         - $ref: "#/components/parameters/OrderQuery"
         - $ref: "#/components/parameters/PageQuery"
-        - $ref: "#/components/parameters/PageSizeQuery"
+        - $ref: "#/components/parameters/ExhibitPageSizeQuery"
       responses:
         "200":
           description: List of exhibits at the specified location.
@@ -1272,10 +1284,20 @@ components:
       schema:
         type: string
       example: art
+    ExhibitPageSizeQuery:
+      name: page_size
+      in: query
+      description: Number of exhibits per page, at most 50. A larger value returns 400.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+      example: 5
     ExhibitVisibilityQuery:
       name: visibility
       in: query
-      description: Only exhibits with this visibility.
+      description: Only exhibits with this visibility (case-insensitive, so PUBLIC also works).
       schema:
         type: string
         enum: [public, private, unlisted]

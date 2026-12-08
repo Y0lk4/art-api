@@ -47,11 +47,17 @@ class ExhibitsService extends BaseService
     //* exhibit_id, view_count, created_at and updated_at are set by the database.
     private const WRITABLE_FIELDS = ['user_id', 'location_id', 'exhibit_name', 'description', 'is_public', 'visibility', 'cover_image_url'];
 
+    //* the acceptable filters and params and sorting fields, anything else is checked and
+    //* should give an error
+    private const SORT_FIELDS = ['exhibit_id', 'location_id', 'visibility', 'created_at', 'view_count', 'exhibit_name'];
+    private const LIST_PARAMS = ['sort', 'order', 'page', 'page_size'];
+    private const EXHIBIT_FILTERS = ['exhibit_name', 'visibility', 'location_id', 'created_after', 'created_before', 'views_min', 'views_max'];
+
     private function validateExhibit(array $exhibit): array
     {
         $errors = [];
 
-        //! Every body field goes straight into the SQL, so anything else would crash the query.
+        //! checks if there are any unknown fields in the writable fields (for put and post)
         $unknown = array_diff(array_keys($exhibit), self::WRITABLE_FIELDS);
         if (!empty($unknown)) {
             $errors['fields'] = 'These fields are unknown or read-only: ' . implode(', ', $unknown) . '.';
@@ -68,7 +74,7 @@ class ExhibitsService extends BaseService
         if (!$this->validateString($exhibit, 'exhibit_name', 1, 150)) {
             $errors['exhibit_name'] = 'exhibit_name is required and must be a string of 1 to 150 characters.';
         }
-        
+
         // since the description is optional, it checks if its set first, before validating
         if (isset($exhibit['description']) && !$this->validateString($exhibit, 'description', 0, 65535)) {
             $errors['description'] = 'description must be a string of at most 65535 characters.';
@@ -131,9 +137,16 @@ class ExhibitsService extends BaseService
      * no array values (?x[]=1), plus page, page_size, sort and order.
      * A bad value returns a 400 instead of reaching the model and crashing with a 500.
      */
-    private function validateListParams(array $filters): array
+    private function validateListParams(array $filters, array $allowed): array
     {
         $errors = [];
+
+        //* rejects unknown parameters for filtering
+        $unknown = array_diff(array_keys($filters), $allowed);
+        if (!empty($unknown)) {
+            $errors['params'] = 'These query parameters are not supported: ' . implode(', ', $unknown)
+                . '. Allowed: ' . implode(', ', $allowed) . '.';
+        }
 
         //! ?order[]=asc makes the value an array, which crashes string functions
         foreach ($filters as $field => $value) {
@@ -148,12 +161,16 @@ class ExhibitsService extends BaseService
             }
         }
 
-        $sortFields = ['exhibit_id', 'location_id', 'visibility', 'created_at', 'view_count', 'exhibit_name'];
-
-        if (!isset($errors['sort']) && isset($filters['sort']) && !in_array($filters['sort'], $sortFields, true)) {
-            $errors['sort'] = 'sort must be one of: ' . implode(', ', $sortFields) . '.';
+        if (!isset($errors['page_size']) && isset($filters['page_size']) && (int) $filters['page_size'] > 50) {
+            $errors['page_size'] = 'page_size must be at most ' . 50 . '.';
         }
 
+        //* checks if the the field you sort is an accepted field
+        if (!isset($errors['sort']) && isset($filters['sort']) && !in_array($filters['sort'], self::SORT_FIELDS, true)) {
+            $errors['sort'] = 'sort must be one of: ' . implode(', ', self::SORT_FIELDS) . '.';
+        }
+
+        //* checks if what the user wants to order by is an accepted value
         if (!isset($errors['order']) && isset($filters['order']) && !in_array(strtolower($filters['order']), ['asc', 'desc'], true)) {
             $errors['order'] = 'order must be one of: asc, desc.';
         }
@@ -163,7 +180,8 @@ class ExhibitsService extends BaseService
 
     public function doGetExhibits(array $filters): Result
     {
-        $errors = $this->validateListParams($filters);
+        //*checks if the parameter is an accepted filter parameter
+        $errors = $this->validateListParams($filters, array_merge(self::LIST_PARAMS, self::EXHIBIT_FILTERS));
 
         if (!isset($errors['visibility']) && !$this->isInArray($filters, 'visibility', ['public', 'private', 'unlisted'])) {
             $errors['visibility'] = 'visibility must be one of: public, private, unlisted.';
@@ -175,16 +193,33 @@ class ExhibitsService extends BaseService
             }
         }
 
-        // since strtotime understands yesterday but mysql doesn't, so they can't compare
-        // this will enforce a YYYY-MM-DD format so that will not happen
-        if (!isset($errors['created_after']) && isset($filters['created_after'])) {
-            $timestamp = strtotime($filters['created_after']);
+        if (!isset($errors['views_min']) && !isset($errors['views_max'])
+            && isset($filters['views_min'], $filters['views_max'])
+            && (int) $filters['views_min'] > (int) $filters['views_max']) {
+            $errors['views_max'] = 'views_max must be greater than or equal to views_min.';
+        }
 
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}/', $filters['created_after']) || $timestamp === false) {
-                $errors['created_after'] = 'created_after must be a valid ISO 8601 date or date-time, e.g. 2026-01-01 or 2026-01-01T10:00:00.';
-            } else {
-                $filters['created_after'] = date('Y-m-d H:i:s', $timestamp);
+        // dates only, no time: YYYY-MM-DD and a real calendar date (2026-02-30 fails checkdate)
+        foreach (['created_after', 'created_before'] as $field) {
+            if (!isset($errors[$field]) && isset($filters[$field])) {
+                $parts = explode('-', $filters[$field]);
+
+                //checks if the date follows the convention of yyyy-mm-dd and then checks if they
+                // are ints
+                //checkdate actually checks if the given date is an actual date, as in
+                // if the date doesn't exist such as MM 13 or feb 30
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $filters[$field]) || !checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])) {
+                    $errors[$field] = $field . ' must be a date in YYYY-MM-DD format, e.g. 2026-01-01.';
+                }
             }
+        }
+
+        // checks if there are errors for the filters, and the checks if they actually exist
+        // to which afterwards they compare if before is bigger than after
+        if (!isset($errors['created_after']) && !isset($errors['created_before'])
+            && isset($filters['created_after'], $filters['created_before'])
+            && $filters['created_after'] > $filters['created_before']) {
+            $errors['created_before'] = 'created_before must be on or after created_after.';
         }
 
         if (!empty($errors)) {
@@ -211,7 +246,7 @@ class ExhibitsService extends BaseService
             ]);
         }
 
-        $errors = $this->validateListParams($filters);
+        $errors = $this->validateListParams($filters, self::LIST_PARAMS);
         if (!empty($errors)) {
             return Result::failure('The filters are invalid.', $errors);
         }
