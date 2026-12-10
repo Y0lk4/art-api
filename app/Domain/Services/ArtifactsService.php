@@ -8,17 +8,18 @@ use App\Domain\Models\ArtModel;
 use App\Helpers\Core\PDOService;
 use App\Helpers\Core\Result;
 use Frostybee\Valicomb\Validator;
+use GuzzleHttp\Client;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 
 class ArtifactsService extends BaseService
 {
-    /**
-     * Initializes the artifact service with the template database connection.
-     * @param PDOService $pdo_service Database connection provider.
-     */
-    public function __construct(private PDOService $pdo_service)
+    private const WIKIPEDIA_PAGE_TITLES = [
+        'Under the Wave off Kanagawa (The Great Wave)' => 'The Great Wave off Kanagawa',
+    ];
+
+    public function __construct(private PDOService $pdo_service, private Client $http_client)
     {
         parent::__construct();
     }
@@ -81,6 +82,52 @@ class ArtifactsService extends BaseService
         $artifact = $model->getArtifactById($object_id);
 
         return $artifact === false ? false : $this->formatArtifact($artifact);
+    }
+
+    public function getArtifactEnrichment(string $artifact_id, array $query): array|false
+    {
+        $artifact = $this->getArtifactById($artifact_id, $query);
+        if ($artifact === false) {
+            return false;
+        }
+
+        $title = self::WIKIPEDIA_PAGE_TITLES[$artifact['title']] ?? $artifact['title'];
+        $page = rawurlencode(str_replace(' ', '_', trim($title)));
+        $response = $this->http_client->get(
+            'https://en.wikipedia.org/api/rest_v1/page/summary/' . $page,
+            [
+                'connect_timeout' => 4,
+                'timeout' => 7,
+                'http_errors' => false,
+                'allow_redirects' => ['max' => 3, 'protocols' => ['https']],
+                'headers' => [
+                    'Accept' => 'application/json',
+                    'User-Agent' => 'ArtAPI/1.0 (https://github.com/Y0lk4/art-api)',
+                ],
+            ]
+        );
+        if ($response->getStatusCode() === 404) {
+            return ['artifact' => $artifact, 'wikipedia' => null];
+        }
+        if ($response->getStatusCode() !== 200) {
+            throw new \UnexpectedValueException('Wikipedia returned an unsuccessful status.');
+        }
+
+        $summary = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        if (($summary['type'] ?? null) === 'disambiguation') {
+            return ['artifact' => $artifact, 'wikipedia' => null];
+        }
+        $url = $summary['content_urls']['desktop']['page'] ?? null;
+        if (!is_string($summary['title'] ?? null) || !is_string($summary['extract'] ?? null)
+            || trim($summary['extract']) === '' || !is_string($url)) {
+            throw new \UnexpectedValueException('Wikipedia returned an invalid page summary.');
+        }
+
+        return ['artifact' => $artifact, 'wikipedia' => [
+            'title' => $summary['title'],
+            'summary' => $summary['extract'],
+            'url' => $url,
+        ]];
     }
 
     private function validateInteger(string $value, string $name, int $minimum, int $maximum = 2147483647): int

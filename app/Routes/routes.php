@@ -55,6 +55,7 @@ return static function (Slim\App $app): void {
         $group->put('/{artifact_id}', [ArtController::class, 'handleUpdateArtifact']);
         $group->delete('/{artifact_id}', [ArtController::class, 'handleDeleteArtifact']);
         $group->get('/{artifact_id}', [ArtController::class, 'handleGetArtifactById']);
+        $group->get('/{artifact_id}/enrichment', [ArtController::class, 'handleGetArtifactEnrichment']);
     });
     $app->put('/artists/{artist_id}', [ArtistController::class, 'handleUpdateArtist']);
     $app->delete('/artists/{artist_id}', [ArtistController::class, 'handleDeleteArtist']);

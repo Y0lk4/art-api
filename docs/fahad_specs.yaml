@@ -18,6 +18,9 @@ tags:
   - name: Artifacts
     description: Museum artifacts
 
+security:
+  - artifactBearer: []
+
 x-team-confirmation:
   - The public artifact_id path parameter maps to artifact.object_id.
   - JSON retains object_id; confirm whether the public JSON ID should be artifact_id.
@@ -28,6 +31,66 @@ x-team-confirmation:
   - Shared content negotiation and error formats still need agreement across resource branches.
 
 paths:
+  /artifacts/{artifact_id}/enrichment:
+    get:
+      tags: [Artifacts]
+      summary: Get an artifact with historical context from Wikipedia
+      description: Fetches the local artifact and calls Wikipedia GET /api/rest_v1/page/summary/{title}.
+      operationId: getArtifactEnrichment
+      parameters:
+        - name: artifact_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 7
+      responses:
+        '200':
+          description: Local artifact and Wikipedia summary, if one is available.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [artifact, wikipedia]
+                properties:
+                  artifact:
+                    type: object
+                  wikipedia:
+                    type: object
+                    nullable: true
+                    required: [title, summary, url]
+                    properties:
+                      title:
+                        type: string
+                        example: The Great Wave off Kanagawa
+                      summary:
+                        type: string
+                      url:
+                        type: string
+                        format: uri
+        '400':
+          description: Invalid artifact ID or unsupported query parameters.
+        '401':
+          description: Missing or invalid Bearer token.
+        '404':
+          description: Artifact was not found locally.
+        '406':
+          description: The requested response media type is unsupported.
+        '429':
+          description: The account reached its current rate limit.
+          headers:
+            X-RateLimit-Limit:
+              schema: { type: integer }
+            X-RateLimit-Remaining:
+              schema: { type: integer }
+            X-RateLimit-Reset:
+              schema: { type: integer }
+            Retry-After:
+              schema: { type: integer }
+        '502':
+          description: Wikipedia was unavailable or returned an invalid summary.
+
   /artifacts:
     get:
       tags:
@@ -316,6 +379,11 @@ paths:
           $ref: '#/components/responses/ServerError'
 
 components:
+  securitySchemes:
+    artifactBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   parameters:
     ArtifactId:
       name: artifact_id

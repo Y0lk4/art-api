@@ -32,3 +32,18 @@ Use your local API base URL and send `Accept: application/json`.
    `var/logs/access.log` for the WARNING entries.
 
 The fixed-window procedure follows the [course rate-limiting guide](https://ws.frostybee.dev/implementation/common/rate-limiting/).
+
+## Artifact historical enrichment
+
+With a valid Bearer token and available quota, send
+`GET /artifacts/7/enrichment`. It returns the local catalog record in
+`artifact` and historical context in `wikipedia`. The service looks up the
+stored title at Wikipedia's `GET /api/rest_v1/page/summary/{title}` endpoint.
+The seeded Great Wave title maps to the Wikipedia page
+`The_Great_Wave_off_Kanagawa`. No additional database migration is needed.
+
+A missing local artifact returns `404`. If Wikipedia has no matching page or
+returns a disambiguation page, `wikipedia` is `null` and the catalog record
+is still returned. Other upstream failures return `502`.
+
+The endpoint follows the [course composite resource pattern](https://ws.frostybee.dev/implementation/common/composite-resource/).
