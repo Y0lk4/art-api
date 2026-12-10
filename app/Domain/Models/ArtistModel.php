@@ -52,6 +52,30 @@ class ArtistModel extends BaseModel
             $filter_values["gender"] = $gender;
         }
 
+        $biography = $filters["biography"] ?? '';
+        if (!empty($biography)) {
+            $sql .= " AND biography LIKE CONCAT('%', :biography, '%')";
+            $filter_values["biography"] = $biography;
+        }
+
+        $is_anonymous = $filters["is_anonymous"] ?? '';
+        if (!empty($is_anonymous)) {
+            $sql .= " AND is_anonymous = :is_anonymous";
+            $filter_values["is_anonymous"] = $is_anonymous;
+        }
+
+        $wikidata_url = $filters["wikidata_url"] ?? '';
+        if (!empty($wikidata_url)) {
+            $sql .= " AND wikidata_url LIKE CONCAT('%', :wikidata_url, '%')";
+            $filter_values["wikidata_url"] = $wikidata_url;
+        }
+
+        $created_at = $filters["created_at"] ?? '';
+        if (!empty($created_at)) {
+            $sql .= " AND created_at = :created_at";
+            $filter_values["created_at"] = $created_at;
+        }
+
         $sortBy = $filters['sort'] ?? 'artist_id';
         $order = $filters['order'] ?? 'ASC';
 
@@ -65,7 +89,11 @@ class ArtistModel extends BaseModel
             'nationality' => 'nationality',
             'birth_date' => 'birth_date',
             'death_date' => 'death_date',
-            'gender' => 'gender'
+            'gender' => 'gender',
+            'biography' => 'biography',
+            'is_anonymous' => 'is_anonymous',
+            'wikidata_url' => 'wikidata_url',
+            'created_at' => 'created_at'
         ];
 
         if (!array_key_exists($sortBy, $sortMap)) {
