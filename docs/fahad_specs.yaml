@@ -31,6 +31,62 @@ x-team-confirmation:
   - Shared content negotiation and error formats still need agreement across resource branches.
 
 paths:
+  /artifacts/mass-estimate:
+    post:
+      tags: [Artifacts]
+      summary: Estimate the mass of a cylindrical vessel
+      description: Subtracts the cavity volume from the outer volume and multiplies by material density.
+      operationId: estimateArtifactMass
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [outer_diameter_cm, outer_height_cm, inner_diameter_cm, cavity_depth_cm, density_g_cm3]
+              properties:
+                outer_diameter_cm: {type: number, minimum: 0, exclusiveMinimum: true, example: 10}
+                outer_height_cm: {type: number, minimum: 0, exclusiveMinimum: true, example: 12}
+                inner_diameter_cm:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  description: Must be smaller than the outer diameter.
+                  example: 8
+                cavity_depth_cm:
+                  type: number
+                  minimum: 0
+                  exclusiveMinimum: true
+                  description: Must be smaller than the outer height.
+                  example: 10
+                density_g_cm3: {type: number, minimum: 0, exclusiveMinimum: true, example: 2.5}
+      responses:
+        '200':
+          description: Estimated material volume and mass for a vessel of uniform density.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [material_volume_cm3, estimated_mass_kg]
+                properties:
+                  material_volume_cm3: {type: number, example: 439.8229715}
+                  estimated_mass_kg: {type: number, example: 1.09955743}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Missing or invalid Bearer token.
+        '403':
+          description: This POST operation requires an admin account.
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: The account exceeded its request quota.
+
   /artifacts/{artifact_id}/enrichment:
     get:
       tags: [Artifacts]

@@ -63,6 +63,14 @@ class ArtController extends BaseController
         return $this->renderJson($response, $record);
     }
 
+    public function handleEstimateArtifactMass(Request $request, Response $response): Response
+    {
+        $result = $this->artifacts_service->estimateArtifactMass($this->readArtifactPayload($request));
+        $this->checkWriteResult($request, $result);
+
+        return $this->renderJson($response, $result->getData());
+    }
+
     /**
      * Creates an artifact from a JSON object.
      * @param Request $request Incoming request.

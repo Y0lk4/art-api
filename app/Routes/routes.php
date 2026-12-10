@@ -64,6 +64,7 @@ return static function (Slim\App $app): void {
         $artifacts = $protected->group('/artifacts', function (RouteCollectorProxy $group) {
             $group->get('', [ArtController::class, 'handleGetArtifacts']);
             $group->post('', [ArtController::class, 'handleCreateArt']);
+            $group->post('/mass-estimate', [ArtController::class, 'handleEstimateArtifactMass']);
             $group->put('/{artifact_id}', [ArtController::class, 'handleUpdateArtifact']);
             $group->delete('/{artifact_id}', [ArtController::class, 'handleDeleteArtifact']);
             $group->get('/{artifact_id}', [ArtController::class, 'handleGetArtifactById']);

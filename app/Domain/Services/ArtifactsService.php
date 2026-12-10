@@ -130,6 +130,54 @@ class ArtifactsService extends BaseService
         ]];
     }
 
+    public function estimateArtifactMass(array $measurements): Result
+    {
+        $fields = ['outer_diameter_cm', 'outer_height_cm', 'inner_diameter_cm', 'cavity_depth_cm', 'density_g_cm3'];
+        $validator = new Validator($measurements);
+        $validator->rule('required', $fields)->rule('numeric', $fields);
+        $validator->validate();
+        $errors = $validator->errors() ?: [];
+
+        foreach ($fields as $field) {
+            $value = $measurements[$field] ?? null;
+            if (isset($measurements[$field]) && ((!is_int($value) && !is_float($value))
+                || !is_finite($value) || $value <= 0)) {
+                $errors[$field] = ['Must be a finite, positive JSON number.'];
+            }
+        }
+        foreach (array_diff_key($measurements, array_flip($fields)) as $field => $value) {
+            $errors[$field] = ['Unknown field.'];
+        }
+        if ($errors !== []) {
+            return Result::failure('Invalid mass estimate inputs.', $errors);
+        }
+
+        if ($measurements['inner_diameter_cm'] >= $measurements['outer_diameter_cm']) {
+            $errors['inner_diameter_cm'] = ['Must be smaller than the outer diameter.'];
+        }
+        if ($measurements['cavity_depth_cm'] >= $measurements['outer_height_cm']) {
+            $errors['cavity_depth_cm'] = ['Must be smaller than the outer height.'];
+        }
+        if ($errors !== []) {
+            return Result::failure('Invalid vessel dimensions.', $errors);
+        }
+
+        $outer_radius = $measurements['outer_diameter_cm'] / 2;
+        $inner_radius = $measurements['inner_diameter_cm'] / 2;
+        $outer_volume = M_PI * $outer_radius ** 2 * $measurements['outer_height_cm'];
+        $cavity_volume = M_PI * $inner_radius ** 2 * $measurements['cavity_depth_cm'];
+        $material_volume = $outer_volume - $cavity_volume;
+        $mass_kg = $material_volume / 1000 * $measurements['density_g_cm3'];
+        if (!is_finite($mass_kg) || $mass_kg <= 0) {
+            return Result::failure('The estimate is outside the supported numeric range.');
+        }
+
+        return Result::success('Artifact mass estimated.', [
+            'material_volume_cm3' => $material_volume,
+            'estimated_mass_kg' => $mass_kg,
+        ]);
+    }
+
     private function validateInteger(string $value, string $name, int $minimum, int $maximum = 2147483647): int
     {
         if (!preg_match('/^-?(0|[1-9][0-9]*)$/D', $value)) {
