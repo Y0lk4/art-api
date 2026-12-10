@@ -277,6 +277,14 @@ INSERT INTO location (location_id, country, city, address, state_province, posta
 -- ---------------------------------------------------------------------
 -- 10. Table: user
 -- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ws_rate_limits (
+    limit_key VARCHAR(255) NOT NULL,
+    window_start INT UNSIGNED NOT NULL,
+    request_count INT UNSIGNED NOT NULL,
+    PRIMARY KEY (limit_key, window_start),
+    KEY ws_rate_limits_window_start (window_start)
+) ENGINE=InnoDB;
+
 CREATE TABLE user (
     user_id         INT AUTO_INCREMENT PRIMARY KEY,
     username        VARCHAR(50) NOT NULL UNIQUE,

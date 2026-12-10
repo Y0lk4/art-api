@@ -22,6 +22,13 @@ set_error_handler('myCustomErrorHandler');
 
 $settings = [];
 
+$settings['rate_limit'] = [
+    'window_seconds' => 60,
+    'public' => 5,
+    'general' => 60,
+    'admin' => 300,
+];
+
 // Error handler
 $settings['error'] = [
     // Should be set to false for the production environment

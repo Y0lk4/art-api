@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\AboutController;
+use App\Controllers\AuthController;
 use App\Domain\Services\ExhibitsService;
 use App\Controllers\ExhibitController;
 use App\Controllers\CultureController;
@@ -17,7 +18,8 @@ use App\Middleware\ArtifactAcceptMiddleware;
 
 return static function (Slim\App $app): void {
 
-    // Routes without authentication check: /login, /token
+    $app->post('/register', [AuthController::class, 'handleRegister'])->setName('auth.register');
+    $app->post('/login', [AuthController::class, 'handleLogin'])->setName('auth.login');
 
     //* ROUTE: GET /
     $app->get('/', [AboutController::class, 'handleAboutWebService']);
