@@ -60,7 +60,7 @@ class LogHelper
             'ip' => $ip,
             'params' => $params
         );
-        $logger->info('data', $data);
+        $logger->error('data', $data);
 
         return $response;
     }

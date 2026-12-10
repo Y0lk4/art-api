@@ -5,35 +5,65 @@ namespace App\Handlers;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Exception\HttpException;
 use Slim\Handlers\ErrorHandler;
+use Monolog\Logger;
+use Monolog\Level;
+use Monolog\Handler\StreamHandler;
+use Monolog\Formatter\LineFormatter;
 
 
 class HttpErrorHandler extends ErrorHandler
 {
-    protected function logErrorDetails(): void
+    protected function logErrorDetails(int $statusCode): void
     {
         $exception = $this->exception;
         $request = $this->request;
+
+        //create an error logger
+        $logger = new Logger('error');
+        $handler = new StreamHandler(APP_BASE_PATH . '/var/logs/error.log', Level::Warning);
+        $handler->setFormatter(new LineFormatter(
+            "[%datetime%] %channel%.%level_name%: %message% %context%\n",
+            "Y-m-d H:i:s"
+        ));
+
+        $logger->pushHandler($handler);
+        $logger->setTimezone(new \DateTimeZone('America/Toronto'));
+
+        $data = [
+            'method' => $request->getMethod(),
+            'uri' => (string) $request->getUri(),
+            'ip' => $request->getServerParams()['REMOTE_ADDR'] ?? 'unknown',
+            'status' => $statusCode,
+            'type' => get_class($exception)
+        ];
+
+        if ($statusCode >= 500) {
+            $data['file']  = $exception->getFile() . ':' . $exception->getLine(); // get which file for the error
+            $data['trace'] = $exception->getTraceAsString(); // what call or method cause the error
+            $logger->error($exception->getMessage(), $data);
+        } else {
+            $logger->warning($exception->getMessage(), $data);
+        }
     }
     protected function respond(): ResponseInterface
     {
-        $statusCode = 400;
         $exception = $this->exception;
 
-        $statusCode = $exception instanceof HttpException ? $exception->getCode() : 500;
         if ($exception instanceof HttpException) {
-            $this->logErrorDetails();
+            $statusCode = $exception->getCode();
             $description = $exception->getDescription();
-        }elseif ($exception instanceof \InvalidArgumentException) {
+        } elseif ($exception instanceof \InvalidArgumentException) {
             $statusCode = 400;
             $description = 'Bad Request';
-        }else {
+        } else {
             $statusCode = 500;
             $description = 'Internal Server Error';
         }
         $data = [
             'code' => $statusCode,
             'type' => $this->getClassName($exception),
-            'message' => $exception->getMessage(),
+            //checks if the status code is 500 or above and changes the message depending on if so or not
+            'message' => $statusCode >=500 ? 'Internal server error.' : $exception->getMessage(),
             'description' => $description
         ];
 
@@ -49,9 +79,9 @@ class HttpErrorHandler extends ErrorHandler
     {
         $response = $this->responseFactory->createResponse($statusCode)->withHeader('Content-type', 'application/json');
 
-       
+
         $payload = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
-        
+
         $response->getBody()->write($payload);
         return $response;
     }

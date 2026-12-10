@@ -24,10 +24,6 @@ return static function (Slim\App $app): void {
     $app->get('/', [AboutController::class, 'handleAboutWebService']);
     $app->get('/exhibits', [ExhibitController::class, 'handleGetExhibits']);
 
-    $app->get('/log-access', [LogHelper::class, 'logAccess']);
-    $app->get('/log-error', [LogHelper::class, 'logError']);
-
-
     $app->get('/exhibits/objects', [ExhibitObjectController::class, 'handleGetExhibitObjects']);
     $app->get('/exhibits/location/{location_id}', [ExhibitController::class, 'handleGetByLocationId']);
 
