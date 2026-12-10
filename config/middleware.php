@@ -3,19 +3,12 @@
 declare(strict_types=1);
 
 use App\Exceptions\RateLimitExceededException;
-use App\Middleware\AuthMiddleware;
-use App\Middleware\RateLimitMiddleware;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\App;
 
 return function (App $app) {
     $app->addBodyParsingMiddleware();
-    $route_errors = $app->addErrorMiddleware(true, true, true);
-    $route_errors->getDefaultErrorHandler()->forceContentType(APP_MEDIA_TYPE_JSON);
-
-    $app->add(RateLimitMiddleware::class);
-    $app->add(AuthMiddleware::class);
     $app->addRoutingMiddleware();
 
     $errorMiddleware = $app->addErrorMiddleware(true, true, true);
