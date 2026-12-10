@@ -15,7 +15,9 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
+use Slim\Exception\HttpForbiddenException;
 use Slim\Exception\HttpUnauthorizedException;
+use Slim\Routing\RouteContext;
 use UnexpectedValueException;
 
 class AuthMiddleware implements MiddlewareInterface
@@ -29,6 +31,12 @@ class AuthMiddleware implements MiddlewareInterface
 
     public function process(Request $request, RequestHandler $handler): ResponseInterface
     {
+        $routeName = RouteContext::fromRequest($request)->getRoute()?->getName();
+
+        if (in_array($routeName, ['auth.login', 'auth.register'], true)) {
+            return $handler->handle($request);
+        }
+
         $jwtSettings = $this->appSettings->get('jwt');
         $authorization = trim($request->getHeaderLine('Authorization'));
 
@@ -41,7 +49,10 @@ class AuthMiddleware implements MiddlewareInterface
         }
 
         try {
-            $decoded = JWT::decode($matches[1], new Key($jwtSettings['secret'], $jwtSettings['algorithm']));
+            $decoded = JWT::decode(
+                $matches[1],
+                new Key($jwtSettings['secret'], $jwtSettings['algorithm'])
+            );
         } catch (ExpiredException $exception) {
             throw new HttpUnauthorizedException($request, 'Token has expired');
         } catch (SignatureInvalidException $exception) {
@@ -52,8 +63,17 @@ class AuthMiddleware implements MiddlewareInterface
             throw new HttpUnauthorizedException($request, 'Invalid token');
         }
 
-        $request = $request->withAttribute('token_user_id', $decoded->sub);
+        if (!is_int($decoded->user_id ?? null) || $decoded->user_id < 1 || !is_string($decoded->email ?? null) || !is_int($decoded->iat ?? null) || !is_int($decoded->exp ?? null) || !in_array($decoded->role ?? null, ['admin', 'general'], true)) {
+            throw new HttpUnauthorizedException($request, 'Invalid token claims');
+        }
+
+        if ($decoded->role === 'general' && $request->getMethod() !== 'GET') {
+            throw new HttpForbiddenException($request, 'General accounts can only make GET requests.');
+        }
+
+        $request = $request->withAttribute('token_user_id', $decoded->user_id);
         $request = $request->withAttribute('token_email', $decoded->email);
+        $request = $request->withAttribute('token_role', $decoded->role);
 
         return $handler->handle($request);
     }

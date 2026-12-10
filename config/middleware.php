@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Middleware\HelloMiddleware;
+use App\Middleware\AuthMiddleware;
 use Slim\App;
 
 return function (App $app) {
-    //TODO: Add your middleware here.
-
     $app->addBodyParsingMiddleware();
+    $app->add(AuthMiddleware::class);
     $app->addRoutingMiddleware();
 
     //!NOTE: the error handling middleware MUST be added last.

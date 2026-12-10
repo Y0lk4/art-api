@@ -15,14 +15,12 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Controllers\ArtController;
 use App\Middleware\ArtifactAcceptMiddleware;
-use App\Middleware\AuthMiddleware;
 use Slim\Routing\RouteCollectorProxy;
 
 
 return static function (Slim\App $app): void {
 
-    // Routes without authentication check: /login, /token
-    $app->get('/token', [AuthController::class, 'handleGenerateToken']);
+    // Public authentication routes.
     $app->post('/login', [AuthController::class, 'handleLogin']);
     $app->post('/register', [AuthController::class, 'handleRegister']);
 
@@ -106,16 +104,6 @@ return static function (Slim\App $app): void {
     // Example route to test error handling.
     $app->get('/error', function (Request $request, Response $response, $args) {
         throw new \Slim\Exception\HttpNotFoundException($request, "Something went wrong");
-    });
-
-    //* ROUTE: GET /phpinfo -> Display PHP configuration (useful for Docker)
-    //* Docker URL: http://localhost:8080/phpinfo
-    $app->get('/phpinfo', function (Request $request, Response $response, $args) {
-        ob_start();
-        phpinfo();
-        $info = ob_get_clean();
-        $response->getBody()->write($info);
-        return $response->withHeader('Content-Type', 'text/html');
     });
 
     //* ROUTE:POST /cultures

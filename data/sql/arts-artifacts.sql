@@ -363,3 +363,21 @@ INSERT INTO exhibit_object (exhibit_object_id, exhibit_id, object_id, display_or
 (8, 7, 6, 1, 'Royal Yoruba beaded artwork.', TRUE, '#D0021B', 'to_research'),
 (9, 9, 4, 1, 'Tang dynasty terracotta camel.', FALSE, '#F8E71C', 'loaned'),
 (10, 10, 9, 1, 'Maya limestone relief panel.', TRUE, '#7B68EE', 'favorite');
+
+
+-- ---------------------------------------------------------------------
+-- 12. Table: ws_users
+-- ---------------------------------------------------------------------
+
+CREATE TABLE ws_users (
+    ws_user_id      INT AUTO_INCREMENT PRIMARY KEY,
+    username        VARCHAR(50) NOT NULL UNIQUE,
+    email           VARCHAR(150) NOT NULL UNIQUE,
+    password_hash   VARCHAR(255) NOT NULL,
+    full_name       VARCHAR(150),
+    account_status  ENUM('active','suspended','deactivated') DEFAULT 'active',
+    role            ENUM('general','admin') NOT NULL DEFAULT 'general',
+    date_joined     DATE,
+    last_login      TIMESTAMP NULL,
+    profile_bio     TEXT
+);
