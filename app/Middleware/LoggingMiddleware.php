@@ -10,6 +10,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
+use App\Helpers\LogHelper;
 use Monolog\Level;
 use Symfony\Component\Clock\MockClock;
 use Monolog\Formatter\LineFormatter;
@@ -34,25 +35,12 @@ class LoggingMiddleware implements MiddlewareInterface
     public function process(Request $request, RequestHandler $handler): ResponseInterface
     {
         //TODO: logging shit
-        $logger = new Logger('access');
-        $stream = new StreamHandler(APP_BASE_PATH . '/var/logs/access.log', Level::Info);
+        $logger = LogHelper::makeAccessLogger();
 
         $httpMethod = $request->getMethod();
         $uri = $request->getUri();
         $ip = $_SERVER['REMOTE_ADDR'];
         $queries = $request->getQueryParams();
-
-        $dateFormat = "Y-m-d H:i:s";
-
-        $output = "[%datetime%] %channel%.%level_name%: %message% %context%\n";
-
-        $formatter = new LineFormatter($output, $dateFormat);
-
-        $stream->setFormatter($formatter);
-
-        $logger->pushHandler($stream);
-
-        $logger->setTimezone(new \DateTimeZone('America/Toronto'));
 
         $logger->info(
             sprintf(

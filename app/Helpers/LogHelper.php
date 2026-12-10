@@ -13,55 +13,33 @@ use Monolog\Handler\StreamHandler;
 
 class LogHelper
 {
-    public static function logAccess(Request $request, Response $response): Response
+
+    public static function makeAccessLogger(): Logger
     {
-        $logger = new Logger('access');
-        $handler = (new StreamHandler(APP_BASE_PATH . '/var/logs/access.log', Level::Info));
-        $logger->setTimezone(new \DateTimeZone('America/Toronto'));
-        $dateFormat = "Y-m-d H:i:s";
-        $output = "[%datetime%] %channel%.%level_name%: %message% %context%\n";
-        $formatter = new LineFormatter($output, $dateFormat);
-        $handler->setFormatter($formatter);
-        $logger->pushHandler($handler);
-        $method = $request->getMethod();
-        $uri = $request->getUri()->__toString();
-        $ip = $_SERVER['REMOTE_ADDR'];
-        $params = $request->getQueryParams();
 
-        $data = array(
-            'method' => $method,
-            'uri' => $uri,
-            'ip' => $ip,
-            'params' => $params
-        );
-        $logger->info('data', $data);
-
-        return $response;
+        return self::createLogger('access', 'access.log', Level::Info);
     }
 
-    public static function logError(Request $request, Response $response): Response
+    public static function makeErrorLogger(): Logger
     {
-        $logger = new Logger('error');
-        $handler = (new StreamHandler(APP_BASE_PATH . '/var/logs/error.log', Level::Error));
-        $logger->setTimezone(new \DateTimeZone('America/Toronto'));
-        $dateFormat = "Y-m-d H:i:s";
-        $output = "[%datetime%] %channel%.%level_name%: %message% %context%\n";
-        $formatter = new LineFormatter($output, $dateFormat);
-        $handler->setFormatter($formatter);
+        return self::createLogger('error', 'error.log', Level::Warning);
+    }
+
+    public static function createLogger(string $channel, string $filename, Level $minLevel): Logger
+    {
+
+        //create the handler
+        $handler = new StreamHandler(APP_BASE_PATH . '/var/logs' . $filename, $minLevel);
+
+        $handler->setFormatter(new LineFormatter(
+            "[%datetime%] %channel%.%level_name%: %message% %context%\n",
+            "Y-m-d H:i:s"
+        ));
+
+        $logger = new Logger($channel);
         $logger->pushHandler($handler);
-        $method = $request->getMethod();
-        $uri = $request->getUri()->__toString();
-        $ip = $_SERVER['REMOTE_ADDR'];
-        $params = $request->getQueryParams();
+        $logger->setTimezone(new \DateTimeZone('America/Toronto'));
 
-        $data = array(
-            'method' => $method,
-            'uri' => $uri,
-            'ip' => $ip,
-            'params' => $params
-        );
-        $logger->error('data', $data);
-
-        return $response;
+        return $logger;
     }
 }

@@ -5,6 +5,7 @@ namespace App\Handlers;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Exception\HttpException;
 use Slim\Handlers\ErrorHandler;
+use App\Helpers\LogHelper;
 use Monolog\Logger;
 use Monolog\Level;
 use Monolog\Handler\StreamHandler;
@@ -18,16 +19,7 @@ class HttpErrorHandler extends ErrorHandler
         $exception = $this->exception;
         $request = $this->request;
 
-        //create an error logger
-        $logger = new Logger('error');
-        $handler = new StreamHandler(APP_BASE_PATH . '/var/logs/error.log', Level::Warning);
-        $handler->setFormatter(new LineFormatter(
-            "[%datetime%] %channel%.%level_name%: %message% %context%\n",
-            "Y-m-d H:i:s"
-        ));
-
-        $logger->pushHandler($handler);
-        $logger->setTimezone(new \DateTimeZone('America/Toronto'));
+        $logger = LogHelper::makeErrorLogger();
 
         $data = [
             'method' => $request->getMethod(),
