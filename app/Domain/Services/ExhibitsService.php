@@ -5,40 +5,61 @@ namespace App\Domain\Services;
 use App\Domain\Models\ExhibitModel;
 use App\Helpers\Core\Result;
 use InvalidArgumentException;
+use App\Helpers\Core\AppSettings;
+use App\Helpers\LogHelper;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\GuzzleException;
 
 class ExhibitsService extends BaseService
 {
 
-    public function __construct(private ExhibitModel $exhibit_model)
-    {
+    public function __construct(
+        private ExhibitModel $exhibit_model,
+        private AppSettings $app_settings
+    ) {
         parent::__construct();
     }
 
 
-    public function enrichExhibitWithCountryDate(array $exhibit): array
+    public function enrichExhibitWithCountryData(array $exhibit): array
     {
-        $countryCode = $exhibit['country_code'] ?? 'CA';
+        $countryCode = $exhibit['country_code'] ?? null;
+        if (empty($countryCode)) {
+            return $exhibit; // if there are no location, it will just add nothing
+        }
+
+        $client = new Client(['timeout' => 5]);
+
+        try {
+            $apiResponse = $client->request(
+                'GET',
+                'https://api.restcountries.com/countries/v5/codes.alpha_2/' . urlencode($countryCode),
+                [
+                    'headers' => [
+                        'Authorization' => 'Bearer ' . $this->app_settings->get('rest_countries_api_key'),
+                        'Accept' => 'application/json',
+                    ],
+                    'query' => ['response_fields' => 'currencies, timezones'],
+                ]
+            );
+        } catch (GuzzleException $e) {
+            LogHelper::makeErrorLogger()->warning('Country lookup failed: ' . $e->getMessage(), [
+                'country_code' => $countryCode,
+            ]);
+            return $exhibit;
+        }
 
         $url = "https://api.restcountries.com/countries/v5/codes.gec/" . $countryCode;
         $apiKey = $_ENV['REST_COUNTRIES_API_KEY'] ?? "YOUR_REST_COUNTRIES_API_KEY";
 
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            "Authorization: Bearer {$apiKey}",
-            "Accept: application/json"
-        ]);
+        $body = json_decode((string) $apiResponse->getBody(), true);
+        $country = $body['data']['objects'][0] ?? [];
 
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        $exhibit['country'] = [
+            'currencies' => $country['currencies'] ?? [],
+            'timezones'  => $country['timezones'] ?? [],
+        ];
 
-        if ($httpCode === 200 && $response) {
-            $countryData = json_decode($response, true);
-            $exhibit['currency'] = $countryData['currencies'] ?? [];
-            $exhibit['timezones'] = $countryData['timezones'] ?? [];
-        }
 
         return $exhibit;
     }
@@ -193,9 +214,11 @@ class ExhibitsService extends BaseService
             }
         }
 
-        if (!isset($errors['views_min']) && !isset($errors['views_max'])
+        if (
+            !isset($errors['views_min']) && !isset($errors['views_max'])
             && isset($filters['views_min'], $filters['views_max'])
-            && (int) $filters['views_min'] > (int) $filters['views_max']) {
+            && (int) $filters['views_min'] > (int) $filters['views_max']
+        ) {
             $errors['views_max'] = 'views_max must be greater than or equal to views_min.';
         }
 
@@ -216,9 +239,11 @@ class ExhibitsService extends BaseService
 
         // checks if there are errors for the filters, and the checks if they actually exist
         // to which afterwards they compare if before is bigger than after
-        if (!isset($errors['created_after']) && !isset($errors['created_before'])
+        if (
+            !isset($errors['created_after']) && !isset($errors['created_before'])
             && isset($filters['created_after'], $filters['created_before'])
-            && $filters['created_after'] > $filters['created_before']) {
+            && $filters['created_after'] > $filters['created_before']
+        ) {
             $errors['created_before'] = 'created_before must be on or after created_after.';
         }
 
@@ -235,7 +260,9 @@ class ExhibitsService extends BaseService
             return $failed;
         }
 
-        return Result::success('The exhibit was retrieved.', $this->exhibit_model->getExhibitById((int) $exhibit_id));
+        $exhibit = $this->exhibit_model->getExhibitById((int) $exhibit_id);
+
+        return Result::success('The exhibit was retrieved.', $this->enrichExhibitWithCountryData($exhibit));
     }
 
     public function doGetExhibitsByLocationId(mixed $location_id, array $filters): Result
