@@ -8,17 +8,18 @@ use App\Domain\Models\ArtModel;
 use App\Helpers\Core\PDOService;
 use App\Helpers\Core\Result;
 use Frostybee\Valicomb\Validator;
+use GuzzleHttp\Client;
 use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 
 class ArtifactsService extends BaseService
 {
-    /**
-     * Initializes the artifact service with the template database connection.
-     * @param PDOService $pdo_service Database connection provider.
-     */
-    public function __construct(private PDOService $pdo_service)
+    private const WIKIPEDIA_PAGE_TITLES = [
+        'Under the Wave off Kanagawa (The Great Wave)' => 'The Great Wave off Kanagawa',
+    ];
+
+    public function __construct(private PDOService $pdo_service, private Client $http_client)
     {
         parent::__construct();
     }
@@ -81,6 +82,100 @@ class ArtifactsService extends BaseService
         $artifact = $model->getArtifactById($object_id);
 
         return $artifact === false ? false : $this->formatArtifact($artifact);
+    }
+
+    public function getArtifactEnrichment(string $artifact_id, array $query): array|false
+    {
+        $artifact = $this->getArtifactById($artifact_id, $query);
+        if ($artifact === false) {
+            return false;
+        }
+
+        $title = self::WIKIPEDIA_PAGE_TITLES[$artifact['title']] ?? $artifact['title'];
+        $page = rawurlencode(str_replace(' ', '_', trim($title)));
+        $response = $this->http_client->get(
+            'https://en.wikipedia.org/api/rest_v1/page/summary/' . $page,
+            [
+                'connect_timeout' => 4,
+                'timeout' => 7,
+                'http_errors' => false,
+                'allow_redirects' => ['max' => 3, 'protocols' => ['https']],
+                'headers' => [
+                    'Accept' => 'application/json',
+                    'User-Agent' => 'ArtAPI/1.0 (https://github.com/Y0lk4/art-api)',
+                ],
+            ]
+        );
+        if ($response->getStatusCode() === 404) {
+            return ['artifact' => $artifact, 'wikipedia' => null];
+        }
+        if ($response->getStatusCode() !== 200) {
+            throw new \UnexpectedValueException('Wikipedia returned an unsuccessful status.');
+        }
+
+        $summary = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        if (($summary['type'] ?? null) === 'disambiguation') {
+            return ['artifact' => $artifact, 'wikipedia' => null];
+        }
+        $url = $summary['content_urls']['desktop']['page'] ?? null;
+        if (!is_string($summary['title'] ?? null) || !is_string($summary['extract'] ?? null)
+            || trim($summary['extract']) === '' || !is_string($url)) {
+            throw new \UnexpectedValueException('Wikipedia returned an invalid page summary.');
+        }
+
+        return ['artifact' => $artifact, 'wikipedia' => [
+            'title' => $summary['title'],
+            'summary' => $summary['extract'],
+            'url' => $url,
+        ]];
+    }
+
+    public function estimateArtifactMass(array $measurements): Result
+    {
+        $fields = ['outer_diameter_cm', 'outer_height_cm', 'inner_diameter_cm', 'cavity_depth_cm', 'density_g_cm3'];
+        $validator = new Validator($measurements);
+        $validator->rule('required', $fields)->rule('numeric', $fields);
+        $validator->validate();
+        $errors = $validator->errors() ?: [];
+
+        foreach ($fields as $field) {
+            $value = $measurements[$field] ?? null;
+            if (isset($measurements[$field]) && ((!is_int($value) && !is_float($value))
+                || !is_finite($value) || $value <= 0)) {
+                $errors[$field] = ['Must be a finite, positive JSON number.'];
+            }
+        }
+        foreach (array_diff_key($measurements, array_flip($fields)) as $field => $value) {
+            $errors[$field] = ['Unknown field.'];
+        }
+        if ($errors !== []) {
+            return Result::failure('Invalid mass estimate inputs.', $errors);
+        }
+
+        if ($measurements['inner_diameter_cm'] >= $measurements['outer_diameter_cm']) {
+            $errors['inner_diameter_cm'] = ['Must be smaller than the outer diameter.'];
+        }
+        if ($measurements['cavity_depth_cm'] >= $measurements['outer_height_cm']) {
+            $errors['cavity_depth_cm'] = ['Must be smaller than the outer height.'];
+        }
+        if ($errors !== []) {
+            return Result::failure('Invalid vessel dimensions.', $errors);
+        }
+
+        $outer_radius = $measurements['outer_diameter_cm'] / 2;
+        $inner_radius = $measurements['inner_diameter_cm'] / 2;
+        $outer_volume = M_PI * $outer_radius ** 2 * $measurements['outer_height_cm'];
+        $cavity_volume = M_PI * $inner_radius ** 2 * $measurements['cavity_depth_cm'];
+        $material_volume = $outer_volume - $cavity_volume;
+        $mass_kg = $material_volume / 1000 * $measurements['density_g_cm3'];
+        if (!is_finite($mass_kg) || $mass_kg <= 0) {
+            return Result::failure('The estimate is outside the supported numeric range.');
+        }
+
+        return Result::success('Artifact mass estimated.', [
+            'material_volume_cm3' => $material_volume,
+            'estimated_mass_kg' => $mass_kg,
+        ]);
     }
 
     private function validateInteger(string $value, string $name, int $minimum, int $maximum = 2147483647): int

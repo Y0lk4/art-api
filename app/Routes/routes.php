@@ -15,14 +15,17 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Controllers\ArtController;
 use App\Middleware\ArtifactAcceptMiddleware;
 use App\Middleware\AuthMiddleware;
+use App\Middleware\RateLimitMiddleware;
 use Slim\Routing\RouteCollectorProxy;
 
 
 return static function (Slim\App $app): void {
 
     // Public authentication routes.
-    $app->post('/login', [AuthController::class, 'handleLogin']);
-    $app->post('/register', [AuthController::class, 'handleRegister']);
+    $app->post('/login', [AuthController::class, 'handleLogin'])
+        ->add(RateLimitMiddleware::class);
+    $app->post('/register', [AuthController::class, 'handleRegister'])
+        ->add(RateLimitMiddleware::class);
 
     $app->group('', function (RouteCollectorProxy $protected) use ($app): void {
         // GET/
@@ -34,6 +37,7 @@ return static function (Slim\App $app): void {
 
         $artifactRoutes[] = $protected->get('/artifacts', [ArtController::class, 'handleGetArtifacts']);
         $artifactRoutes[] = $protected->get('/artifacts/{artifact_id}', [ArtController::class, 'handleGetArtifactById']);
+        $artifactRoutes[] = $protected->get('/artifacts/{artifact_id}/enrichment', [ArtController::class, 'handleGetArtifactEnrichment']);
 
         $protected->get('/exhibits', [ExhibitController::class, 'handleGetExhibits']);
         $protected->get('/exhibits/objects', [ExhibitObjectController::class, 'handleGetExhibitObjects']);
@@ -50,6 +54,7 @@ return static function (Slim\App $app): void {
         // POST/
         $protected->post('/artists', [ArtistController::class, 'handleCreateArtist']);
         $artifactRoutes[] = $protected->post('/artifacts', [ArtController::class, 'handleCreateArt']);
+        $artifactRoutes[] = $protected->post('/artifacts/mass-estimate', [ArtController::class, 'handleEstimateArtifactMass']);
         $protected->post('/exhibits', [ExhibitController::class, 'handleCreateExhibit']);
         $protected->post('/cultures', [CultureController::class, 'handleCreateCulture']);
 
@@ -104,5 +109,7 @@ return static function (Slim\App $app): void {
             $route->add(ArtifactAcceptMiddleware::class);
             $route->add($artifact_errors);
         }
-    })->add(AuthMiddleware::class);
+    })
+        ->add(RateLimitMiddleware::class)
+        ->add(AuthMiddleware::class);
 };

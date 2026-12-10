@@ -9,9 +9,11 @@ use App\Exceptions\HttpConflictException;
 use App\Exceptions\HttpUnsupportedMediaTypeException;
 use App\Exceptions\HttpValidationException;
 use App\Helpers\Core\Result;
+use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Exception\HttpBadRequestException;
+use Slim\Exception\HttpException;
 use Slim\Exception\HttpNotFoundException;
 
 class ArtController extends BaseController
@@ -42,6 +44,31 @@ class ArtController extends BaseController
         }
 
         return $this->renderJson($response, $artifact);
+    }
+
+    public function handleGetArtifactEnrichment(Request $request, Response $response, array $args): Response
+    {
+        try {
+            $record = $this->artifacts_service->getArtifactEnrichment($args['artifact_id'], $request->getQueryParams());
+        } catch (\InvalidArgumentException $exception) {
+            throw new HttpBadRequestException($request, $exception->getMessage(), $exception);
+        } catch (GuzzleException | \JsonException | \UnexpectedValueException $exception) {
+            throw new HttpException($request, 'Wikipedia historical context is currently unavailable.', 502, $exception);
+        }
+
+        if ($record === false) {
+            throw new HttpNotFoundException($request, 'Artifact not found.');
+        }
+
+        return $this->renderJson($response, $record);
+    }
+
+    public function handleEstimateArtifactMass(Request $request, Response $response): Response
+    {
+        $result = $this->artifacts_service->estimateArtifactMass($this->readArtifactPayload($request));
+        $this->checkWriteResult($request, $result);
+
+        return $this->renderJson($response, $result->getData());
     }
 
     /**
