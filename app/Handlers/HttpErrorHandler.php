@@ -63,9 +63,11 @@ class HttpErrorHandler extends ErrorHandler
             'code' => $statusCode,
             'type' => $this->getClassName($exception),
             //checks if the status code is 500 or above and changes the message depending on if so or not
-            'message' => $statusCode >=500 ? 'Internal server error.' : $exception->getMessage(),
+            'message' => $statusCode >= 500 ? 'Internal server error.' : $exception->getMessage(),
             'description' => $description
         ];
+
+        $this->logErrorDetails($statusCode);
 
         return $this->getErrorResponse($data, $statusCode);
     }
