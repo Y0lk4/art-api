@@ -8,8 +8,6 @@ use App\Handlers\HttpErrorHandler;
 use Slim\App;
 
 return function (App $app) {
-    //TODO: Add your middleware here.
-
     $app->addBodyParsingMiddleware();
     $app->addRoutingMiddleware();
 

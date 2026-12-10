@@ -5,6 +5,8 @@ namespace App\Controllers;
 
 use App\Domain\Models\ArtistModel;
 use App\Domain\Services\ArtistService;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\GuzzleException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Exception\HttpBadRequestException;
@@ -23,6 +25,7 @@ class ArtistController extends BaseController
     public function __construct(
         private ArtistModel $artist_model,
         private ArtistService $artist_service,
+        private Client $museum_client = new Client(),
     ) {}
 
     /**
@@ -50,18 +53,57 @@ class ArtistController extends BaseController
      */
     public function handleGetArtistById(Request $request, Response $response, array $args): Response
     {
-        $artist_id = $args["artist_id"];
-
+        $artist_id = $args['artist_id'];
         if (!Validator::isPositiveInt($artist_id)) {
             throw new HttpBadRequestException($request, "Invalid artist ID format.");
         }
 
-        $artist = $this->artist_model->getArtistById($artist_id);
-        if(empty($artist) || ($artist === false)) {
+        $artist = $this->artist_model->getArtistById((int) $artist_id);
+        if ($artist === false) {
             throw new HttpNotFoundException($request, "No artist found for the ID: " . $artist_id);
         }
 
         return $this->renderJson($response, $artist, 200);
+    }
+
+    public function handleGetArtistEnrichment(Request $request, Response $response, array $args): Response
+    {
+        $artist_id = $args['artist_id'];
+        if (!Validator::isPositiveInt($artist_id)) {
+            throw new HttpBadRequestException($request, "Invalid artist ID format.");
+        }
+
+        $artist = $this->artist_model->getArtistById((int) $artist_id);
+        if ($artist === false) {
+            throw new HttpNotFoundException($request, "No artist found for the ID: " . $artist_id);
+        }
+
+        $displayName = trim($artist['display_name'] ?? '');
+        $name = $displayName === '' ? trim($artist['full_name']) : $displayName;
+        $enrichment = null;
+
+        if ($name !== '') {
+            try {
+                $museumResponse = $this->museum_client->get('https://api.artic.edu/api/v1/agents/search', [
+                    'query' => ['q' => $name, 'fields' => 'id,title,api_link', 'limit' => 5],
+                    'connect_timeout' => 1,
+                    'timeout' => 2,
+                    'allow_redirects' => false,
+                ]);
+                $results = json_decode((string) $museumResponse->getBody(), true);
+
+                if ($museumResponse->getStatusCode() === 200 && is_array($results['data'] ?? null)) {
+                    $enrichment = $results;
+                }
+            } catch (GuzzleException) {
+                // The local artist is still available if the museum request fails.
+            }
+        }
+
+        return $this->renderJson($response, [
+            'artist' => $artist,
+            'enrichment' => $enrichment,
+        ]);
     }
 
     /**
