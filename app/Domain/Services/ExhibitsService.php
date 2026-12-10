@@ -303,8 +303,8 @@ class ExhibitsService extends BaseService
             return Result::failure('The exhibit data is invalid.', $errors);
         }
 
-        $this->exhibit_model->createExhibit($this->normalizeIsPublic($exhibit));
-        return Result::success('The exhibit was created.');
+        $exhibit_id = (int) $this->exhibit_model->createExhibit($this->normalizeIsPublic($exhibit));
+        return Result::success('The exhibit was created.', ['exhibit_id' => $exhibit_id]);
     }
 
     public function doUpdateExhibit(mixed $exhibit_id, array $exhibit): Result

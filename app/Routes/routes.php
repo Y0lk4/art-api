@@ -71,8 +71,6 @@ return static function (Slim\App $app): void {
         $protected->delete('/cultures/{culture_id}', [CultureController::class, 'handleDeleteCulture']);
 
         // GET/ development routes
-        $protected->get('/log-access', [LogHelper::class, 'logAccess']);
-        $protected->get('/log-error', [LogHelper::class, 'logError']);
         $protected->get('/ping', function (Request $request, Response $response, $args) {
 
             $payload = [
