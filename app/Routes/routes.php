@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Controllers\AboutController;
-use App\Domain\Services\ExhibitsService;
 use App\Controllers\ExhibitController;
 use App\Controllers\CultureController;
 use App\Helpers\DateTimeHelper;
