@@ -9,17 +9,24 @@ use App\Controllers\CultureController;
 use App\Helpers\DateTimeHelper;
 use App\Controllers\ExhibitObjectController;
 use App\Controllers\ArtistController;
+use App\Controllers\AuthController;
 use App\Helpers\LogHelper;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use App\Controllers\ArtController;
 use App\Middleware\ArtifactAcceptMiddleware;
+use App\Middleware\AuthMiddleware;
+use Slim\Routing\RouteCollectorProxy;
 
 
 return static function (Slim\App $app): void {
 
     // Routes without authentication check: /login, /token
+    $app->get('/token', [AuthController::class, 'handleGenerateToken']);
+    $app->post('/login', [AuthController::class, 'handleLogin']);
+    $app->post('/register', [AuthController::class, 'handleRegister']);
 
+    
     //* ROUTE: GET /
     $app->get('/', [AboutController::class, 'handleAboutWebService']);
     $app->get('/exhibits', [ExhibitController::class, 'handleGetExhibits']);

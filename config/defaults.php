@@ -56,4 +56,10 @@ $settings['db'] = [
     ]
 ];
 
+// JWT settings
+$settings['jwt'] = [
+    'algorithm' => 'HS256',
+    'expiry' => 3600, // Token expiry time in seconds (1 hour)
+];
+
 return $settings;
