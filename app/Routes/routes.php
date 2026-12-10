@@ -31,6 +31,7 @@ return static function (Slim\App $app): void {
 
         $protected->get('/artists', [ArtistController::class, 'handleGetArtists']);
         $protected->get('/artists/{artist_id}', [ArtistController::class, 'handleGetArtistById']);
+        $protected->get('/artists/{artist_id}/enrichment', [ArtistController::class, 'handleGetArtistEnrichment']);
 
         $artifactRoutes[] = $protected->get('/artifacts', [ArtController::class, 'handleGetArtifacts']);
         $artifactRoutes[] = $protected->get('/artifacts/{artifact_id}', [ArtController::class, 'handleGetArtifactById']);

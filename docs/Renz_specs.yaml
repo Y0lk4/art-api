@@ -195,8 +195,76 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /artists/{artist_id}/enrichment:
+    get:
+      tags:
+      - Artists
+      summary: Get an artist with museum search results
+      description: |
+        Returns the local artist and up to five search results from the Art
+        Institute of Chicago. The search uses the artist's display name, or
+        their full name if there is no display name. The enrichment field is
+        null when the museum search is unavailable.
+      operationId: getArtistEnrichment
+      security:
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/ArtistId'
+      responses:
+        '200':
+          description: Local artist with optional museum enrichment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [artist, enrichment]
+                properties:
+                  artist:
+                    $ref: '#/components/schemas/Artist'
+                  enrichment:
+                    oneOf:
+                    - $ref: '#/components/schemas/ArtistEnrichment'
+                    - type: 'null'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Bearer token is missing, invalid, or expired.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
+    ArtistEnrichment:
+      type: object
+      required: [data]
+      properties:
+        pagination:
+          type: object
+          properties:
+            total:
+              type: integer
+              description: Total museum search results.
+        data:
+          type: array
+          description: Museum records returned by the search. An empty list means the search found no results.
+          maxItems: 5
+          items:
+            type: object
+            required: [id, title, api_link]
+            properties:
+              id:
+                type: integer
+              title:
+                type: string
+              api_link:
+                type: string
+                format: uri
     Artist:
       type: object
       description: artist information.
