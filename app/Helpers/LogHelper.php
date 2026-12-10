@@ -29,7 +29,7 @@ class LogHelper
     {
 
         //create the handler
-        $handler = new StreamHandler(APP_BASE_PATH . '/var/logs' . $filename, $minLevel);
+        $handler = new StreamHandler(APP_BASE_PATH . '/var/logs/' . $filename, $minLevel);
 
         $handler->setFormatter(new LineFormatter(
             "[%datetime%] %channel%.%level_name%: %message% %context%\n",
