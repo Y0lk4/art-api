@@ -1,0 +1,2198 @@
+openapi: 3.1.0
+info:
+  title: Art & Artifacts API
+  description: |
+    API for museum artifacts, the exhibits they are in and their locations, the
+    artists who created them when known, and the cultures they belong to.
+
+    | Resource | Endpoints | Author |
+    | --- | --- | --- |
+    | Root | `/` | Renz |
+    | Artists | `/artists`, `/artists/{artist_id}` | Renz |
+    | Artifacts | `/artifacts`, `/artifacts/{artifact_id}` | Fahad |
+    | Exhibits | `/exhibits`, `/exhibits/{exhibit_id}`, `/exhibits/location/{location_id}` | Jonathan |
+    | Exhibit objects | `/exhibits/objects`, `/exhibits/objects/{exhibit_object_id}`, `/exhibits/{exhibit_id}/objects` | Jonathan |
+    | Cultures | `/cultures`, `/cultures/{culture_id}`, `/cultures/{culture_id}/anthropology`, `/cultures/{culture_id}/timeline` | Adyan |
+
+    Each resource currently uses its own pagination and error body format; see the
+    schemas referenced by each operation.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost/art-api
+    description: Local Wampoon server
+  - url: http://localhost:8080
+    description: Local Docker server
+  - url: http://localhost
+    description: Deployment with APP_ROOT_DIR set to an empty string
+
+tags:
+  - name: Root
+    description: API resources
+  - name: Artists
+    description: Artist operations
+  - name: Artifacts
+    description: Museum artifacts
+  - name: Exhibits
+    description: Exhibits and their locations
+  - name: Exhibit Objects
+    description: Artifacts placed in exhibits
+  - name: Cultures
+    description: Culture records and related museum data
+
+x-team-confirmation:
+  - Artifacts - the public artifact_id path parameter maps to artifact.object_id.
+  - Artifacts - JSON retains object_id; confirm whether the public JSON ID should be artifact_id.
+  - Artifacts - review implemented substring title matching, AND filters, and exact start_year matching.
+  - Artifacts - review title ascending default, object_id tie breaking, and database null ordering.
+  - Artifacts - review page 1, limit 10, maximum limit 100, and explicit offset overriding page.
+  - Artifacts - confirm database session timezone matches the PHP timezone used to format timestamps.
+  - Shared content negotiation and error formats still need agreement across resources.
+
+paths:
+  # ---------------------------------------------------------------- Root
+  /:
+    get:
+      tags: [Root]
+      summary: Get API resources
+      description: Returns information about the API and all available resources.
+      operationId: getRoot
+      responses:
+        "200":
+          description: Resources found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Root"
+              example:
+                api: art-api
+                version: 1.0.0
+                about: API that displays arts and artifacts with their different cultures, exhibits and artists that it belongs to
+                authors: Jonathan, Renz, Adyen, Fahad
+                resources:
+                  - uri: http://localhost/art-api/exhibits
+                    description: Museum exhibits.
+                  - uri: http://localhost/art-api/artists
+                    description: Artists represented in the collection.
+                  - uri: http://localhost/art-api/cultures
+                    description: Cultures represented in the collection.
+                  - uri: http://localhost/art-api/artifacts
+                    description: Museum artifacts with filtering, sorting, pagination, and write operations.
+        "500":
+          $ref: "#/components/responses/ArtistServerError"
+
+  # ---------------------------------------------------------------- Artists
+  /artists:
+    get:
+      tags: [Artists]
+      summary: Get all artists
+      description: |
+        Gets artists using filters, sorting, and pagination. Invalid sort or zero page size may cause 500.
+
+        Example request: `GET /artists?nationality=Dutch&sort=full_name&order=asc&page=1&page_size=5`
+      operationId: getArtists
+      parameters:
+        - $ref: "#/components/parameters/ArtistFullName"
+        - $ref: "#/components/parameters/ArtistDisplayName"
+        - $ref: "#/components/parameters/ArtistNationality"
+        - $ref: "#/components/parameters/ArtistBirthDate"
+        - $ref: "#/components/parameters/ArtistDeathDate"
+        - $ref: "#/components/parameters/ArtistGender"
+        - $ref: "#/components/parameters/ArtistSort"
+        - $ref: "#/components/parameters/OrderQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
+      responses:
+        "200":
+          description: Successful response containing a paginated list of artists.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtistList"
+              example:
+                meta:
+                  total: 2
+                  offset: 0
+                  current_page: 1
+                  page_size: 10
+                  total_pages: 1
+                data:
+                  - artist_id: 1
+                    full_name: Vincent van Gogh
+                    display_name: Van Gogh
+                    nationality: Dutch
+                    birth_date: "1853-03-30"
+                    death_date: "1890-07-29"
+                    gender: male
+                  - artist_id: 2
+                    full_name: Pablo Picasso
+                    display_name: Picasso
+                    nationality: Spanish
+                    birth_date: "1881-10-25"
+                    death_date: "1973-04-08"
+                    gender: male
+        "500":
+          $ref: "#/components/responses/ArtistServerError"
+
+    post:
+      tags: [Artists]
+      summary: Create artist
+      description: Creates a new artist. artist_id is generated by the database.
+      operationId: createArtist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtistInput"
+            example:
+              full_name: Vincent Willem van Gogh
+              display_name: Vincent van Gogh
+              nationality: Dutch
+              birth_date: "1853-03-30"
+              death_date: "1890-07-29"
+              gender: male
+              biography: post-impressionist painter.
+              is_anonymous: false
+              wikidata_url: https://www.wikidata.org/wiki/Q5582
+      responses:
+        "201":
+          description: Artist created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtistSuccess"
+              example:
+                code: 201
+                message: Artist created.
+        "400":
+          $ref: "#/components/responses/ArtistBadRequest"
+        "422":
+          $ref: "#/components/responses/ArtistValidationError"
+        "500":
+          $ref: "#/components/responses/ArtistServerError"
+
+  /artists/{artist_id}:
+    get:
+      tags: [Artists]
+      summary: Get artist by ID
+      description: Gets an artist using their ID.
+      operationId: getArtistById
+      parameters:
+        - $ref: "#/components/parameters/ArtistId"
+      responses:
+        "200":
+          description: Artist found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artist"
+              example:
+                artist_id: 1
+                full_name: Vincent van Gogh
+                display_name: Van Gogh
+                nationality: Dutch
+                birth_date: "1853-03-30"
+                death_date: "1890-07-29"
+                gender: male
+        "400":
+          $ref: "#/components/responses/ArtistBadRequest"
+        "404":
+          $ref: "#/components/responses/ArtistNotFound"
+        "500":
+          $ref: "#/components/responses/ArtistServerError"
+
+    put:
+      tags: [Artists]
+      summary: Update artist
+      description: Updates an existing artist. full_name is required; other fields may be omitted.
+      operationId: updateArtist
+      parameters:
+        - $ref: "#/components/parameters/ArtistId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtistUpdate"
+            example:
+              full_name: Vincent Willem van Gogh
+              display_name: Vincent van Gogh
+              nationality: Dutch
+              birth_date: "1853-03-30"
+              death_date: "1890-07-29"
+              gender: male
+              biography: dutch painter.
+              is_anonymous: false
+              wikidata_url: https://www.wikidata.org/wiki/Q5582
+      responses:
+        "200":
+          description: Artist updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtistSuccess"
+              example:
+                code: 200
+                message: Artist updated.
+        "400":
+          $ref: "#/components/responses/ArtistBadRequest"
+        "404":
+          $ref: "#/components/responses/ArtistNotFound"
+        "422":
+          $ref: "#/components/responses/ArtistValidationError"
+        "500":
+          $ref: "#/components/responses/ArtistServerError"
+
+    delete:
+      tags: [Artists]
+      summary: Delete artist
+      description: Deletes an artist by ID; no body required. Deleting an artist linked to other records may fail due to foreign key constraints.
+      operationId: deleteArtist
+      parameters:
+        - $ref: "#/components/parameters/ArtistId"
+      responses:
+        "200":
+          description: Artist deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtistSuccess"
+              example:
+                code: 200
+                message: Artist deleted.
+        "400":
+          description: Invalid ID or service failure.
+        "404":
+          $ref: "#/components/responses/ArtistNotFound"
+        "500":
+          $ref: "#/components/responses/ArtistServerError"
+
+  # ---------------------------------------------------------------- Artifacts
+  /artifacts:
+    get:
+      tags: [Artifacts]
+      summary: List artifacts
+      description: >-
+        Retrieve artifacts with the five optional filters, sorting and pagination.
+        Filters are combined with AND. start_year and ID filters match exactly;
+        title uses a case-insensitive literal substring. Database collation can
+        also affect title matching. Empty or out-of-range pages return 200 with
+        an empty array. Defaults are sort=title, page=1, and limit=10. Explicit
+        offset overrides page; otherwise offset is (page - 1) * limit. Unknown
+        query parameters and array values return 400. These implementation
+        defaults remain subject to team review.
+      x-implementation-status: implemented
+      operationId: getArtifacts
+      parameters:
+        - name: title
+          in: query
+          description: Filter by artifact title.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          example: Hatshepsut
+        - name: department_id
+          in: query
+          description: Filter by department ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+          example: 1
+        - name: culture_id
+          in: query
+          description: Filter by culture ID.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 2147483647
+          example: 1
+        - name: start_year
+          in: query
+          description: Filter by the artifact's starting year.
+          schema:
+            type: integer
+            format: int32
+            minimum: -2147483648
+            maximum: 2147483647
+          example: -1473
+        - name: is_public_domain
+          in: query
+          description: Filter artifacts by public domain status. Only true and false are accepted.
+          schema:
+            type: boolean
+          example: true
+        - $ref: "#/components/parameters/ArtifactSort"
+        - $ref: "#/components/parameters/ArtifactPage"
+        - $ref: "#/components/parameters/ArtifactLimit"
+        - $ref: "#/components/parameters/ArtifactOffset"
+      responses:
+        "200":
+          description: Artifacts retrieved successfully.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Artifact"
+              example:
+                - object_id: 1
+                  title: Statue of Hatshepsut
+                  object_name: Statue
+                  department_id: 1
+                  culture_id: 1
+                  period_id: 1
+                  medium_id: 1
+                  object_date: ca. 1473–1458 B.C.
+                  start_year: -1473
+                  end_year: -1458
+                  height_cm: 245.0
+                  width_cm: 80.0
+                  credit_line: Museum Excavation, 1925
+                  is_highlight: true
+                  is_public_domain: true
+                  acquisition_date: "1926-01-15"
+                  rights_and_reproduction: public_domain
+        "400":
+          $ref: "#/components/responses/ArtifactBadRequest"
+        "406":
+          $ref: "#/components/responses/ArtifactNotAcceptable"
+        "500":
+          $ref: "#/components/responses/ArtifactServerError"
+
+    post:
+      tags: [Artifacts]
+      summary: Create an artifact
+      operationId: createArtifact
+      description: Only title is required. IDs and timestamps are generated by the database.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtifactWrite"
+            example:
+              title: Fahad Build 2 demo
+              object_name: Demo object
+              is_public_domain: true
+      responses:
+        "201":
+          description: Created artifact. Reuse object_id for GET, PUT, and DELETE.
+          headers:
+            Location:
+              description: Full URI of the created artifact.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, object_id]
+                properties:
+                  code:
+                    type: integer
+                    examples: [201]
+                  message:
+                    type: string
+                    examples: [Artifact created.]
+                  object_id:
+                    type: integer
+                    examples: [11]
+        "400":
+          $ref: "#/components/responses/ArtifactBadRequest"
+        "406":
+          $ref: "#/components/responses/ArtifactNotAcceptable"
+        "415":
+          $ref: "#/components/responses/ArtifactUnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ArtifactValidationError"
+        "500":
+          $ref: "#/components/responses/ArtifactServerError"
+
+  /artifacts/{artifact_id}:
+    get:
+      tags: [Artifacts]
+      summary: Get an artifact by ID
+      description: >-
+        Retrieve an artifact using public artifact_id to look up artifact.object_id
+        in the database. Return 404 when a valid ID has no matching record.
+        JSON retains object_id pending team confirmation of the public ID name.
+        Query parameters are not supported on this operation and return 400.
+      x-implementation-status: implemented
+      operationId: getArtifactById
+      parameters:
+        - $ref: "#/components/parameters/ArtifactId"
+      responses:
+        "200":
+          description: Artifact found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Artifact"
+              example:
+                object_id: 1
+                title: Statue of Hatshepsut
+                object_name: Statue
+                department_id: 1
+                culture_id: 1
+                period_id: 1
+                medium_id: 1
+                object_date: ca. 1473–1458 B.C.
+                start_year: -1473
+                end_year: -1458
+                height_cm: 245.0
+                width_cm: 80.0
+                credit_line: Museum Excavation, 1925
+                is_highlight: true
+                is_public_domain: true
+                acquisition_date: "1926-01-15"
+                rights_and_reproduction: public_domain
+        "400":
+          $ref: "#/components/responses/ArtifactBadRequest"
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "406":
+          $ref: "#/components/responses/ArtifactNotAcceptable"
+        "500":
+          $ref: "#/components/responses/ArtifactServerError"
+
+    put:
+      tags: [Artifacts]
+      summary: Update an artifact
+      operationId: updateArtifact
+      description: >-
+        Title is required, following the team update convention. Omitted optional
+        fields keep their current values; explicit null clears a nullable field.
+        The path ID maps to object_id; do not include object_id in this body.
+      parameters:
+        - $ref: "#/components/parameters/ArtifactId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ArtifactWrite"
+            example:
+              title: Fahad Build 2 demo updated
+              is_public_domain: false
+      responses:
+        "200":
+          $ref: "#/components/responses/ArtifactWriteSuccess"
+        "400":
+          $ref: "#/components/responses/ArtifactBadRequest"
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "406":
+          $ref: "#/components/responses/ArtifactNotAcceptable"
+        "415":
+          $ref: "#/components/responses/ArtifactUnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ArtifactValidationError"
+        "500":
+          $ref: "#/components/responses/ArtifactServerError"
+
+    delete:
+      tags: [Artifacts]
+      summary: Delete an artifact
+      operationId: deleteArtifact
+      description: >-
+        Requires a JSON object_id matching artifact_id. Referenced artifacts cannot
+        be deleted and return 409; related artist, image, and exhibit rows are kept.
+      parameters:
+        - $ref: "#/components/parameters/ArtifactId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [object_id]
+              properties:
+                object_id:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+            example:
+              object_id: 11
+      responses:
+        "200":
+          $ref: "#/components/responses/ArtifactWriteSuccess"
+        "400":
+          $ref: "#/components/responses/ArtifactBadRequest"
+        "404":
+          $ref: "#/components/responses/ArtifactNotFound"
+        "406":
+          $ref: "#/components/responses/ArtifactNotAcceptable"
+        "409":
+          $ref: "#/components/responses/ArtifactConflict"
+        "415":
+          $ref: "#/components/responses/ArtifactUnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ArtifactValidationError"
+        "500":
+          $ref: "#/components/responses/ArtifactServerError"
+
+  # ---------------------------------------------------------------- Exhibits
+  /exhibits:
+    get:
+      tags: [Exhibits]
+      summary: Retrieve a list of exhibits
+      operationId: getExhibits
+      description: |
+        Fetches exhibits with optional filtering, sorting and pagination. All filters are combined with AND.
+        An invalid filter, sort or order value, or a query parameter not listed below, returns 400.
+
+        Example requests:
+        - `GET /exhibits?page=2&page_size=5`
+        - `GET /exhibits?visibility=public&views_min=500&sort=view_count&order=desc`
+        - `GET /exhibits?exhibit_name=art&location_id=1&created_after=2026-01-01&sort=exhibit_name&order=asc&page=1&page_size=10`
+        - `GET /exhibits?created_after=2026-01-01&created_before=2026-01-31&sort=created_at&order=desc`
+      parameters:
+        - $ref: "#/components/parameters/ExhibitNameQuery"
+        - $ref: "#/components/parameters/ExhibitVisibilityQuery"
+        - $ref: "#/components/parameters/ExhibitLocationIdQuery"
+        - name: created_after
+          in: query
+          description: >-
+            Only exhibits created on or after this date, in YYYY-MM-DD format. Times are not accepted.
+            Other formats and impossible dates such as 2026-02-30 return 400.
+          schema:
+            type: string
+            format: date
+          example: "2026-01-01"
+        - name: created_before
+          in: query
+          description: >-
+            Only exhibits created on or before this date (the whole day is included), in YYYY-MM-DD format.
+            Must not be earlier than created_after, otherwise 400.
+          schema:
+            type: string
+            format: date
+          example: "2026-01-31"
+        - name: views_min
+          in: query
+          description: Only exhibits with at least this many views.
+          schema:
+            type: integer
+            minimum: 1
+          example: 500
+        - name: views_max
+          in: query
+          description: Only exhibits with at most this many views. Must be greater than or equal to views_min, otherwise 400.
+          schema:
+            type: integer
+            minimum: 1
+          example: 2000
+        - $ref: "#/components/parameters/ExhibitSortQuery"
+        - $ref: "#/components/parameters/OrderQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/ExhibitPageSizeQuery"
+      responses:
+        "200":
+          description: Successful response containing a paginated list of exhibits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExhibitListResponse"
+        "400":
+          $ref: "#/components/responses/ExhibitBadRequest"
+
+    post:
+      tags: [Exhibits]
+      summary: Create a new exhibit
+      operationId: createExhibit
+      description: Validates and creates a single exhibit. created_at, updated_at and view_count are set by the database.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExhibitInput"
+      responses:
+        "201":
+          description: Exhibit created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExhibitSuccess"
+              example:
+                code: 201
+                message: The exhibit was created.
+                data: null
+        "422":
+          $ref: "#/components/responses/ExhibitValidationError"
+
+  /exhibits/{exhibit_id}:
+    get:
+      tags: [Exhibits]
+      summary: Get exhibit details by exhibit ID
+      operationId: getExhibitById
+      description: Returns a single exhibit record matched by its ID.
+      parameters:
+        - $ref: "#/components/parameters/ExhibitIdPathParam"
+      responses:
+        "200":
+          description: Found exhibit details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exhibit"
+        "400":
+          $ref: "#/components/responses/ExhibitBadRequest"
+        "404":
+          $ref: "#/components/responses/ExhibitNotFound"
+
+    put:
+      tags: [Exhibits]
+      summary: Update an existing exhibit
+      operationId: updateExhibit
+      description: Replaces the exhibit's data. The full exhibit must be sent, since the same required fields as create apply.
+      parameters:
+        - $ref: "#/components/parameters/ExhibitIdPathParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExhibitInput"
+      responses:
+        "200":
+          description: Exhibit updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExhibitSuccess"
+              example:
+                code: 200
+                message: The exhibit was updated.
+                data: null
+        "400":
+          $ref: "#/components/responses/ExhibitBadRequest"
+        "404":
+          $ref: "#/components/responses/ExhibitNotFound"
+        "422":
+          $ref: "#/components/responses/ExhibitValidationError"
+
+    delete:
+      tags: [Exhibits]
+      summary: Delete an exhibit
+      operationId: deleteExhibit
+      description: Deletes the exhibit with the given ID, along with its exhibit_object links. The linked artifacts themselves are not deleted.
+      parameters:
+        - $ref: "#/components/parameters/ExhibitIdPathParam"
+      responses:
+        "200":
+          description: Exhibit deleted successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExhibitSuccess"
+              example:
+                code: 200
+                message: The exhibit was deleted.
+                data: null
+        "400":
+          $ref: "#/components/responses/ExhibitBadRequest"
+        "404":
+          $ref: "#/components/responses/ExhibitNotFound"
+
+  /exhibits/location/{location_id}:
+    get:
+      tags: [Exhibits]
+      summary: Get exhibits by location ID
+      operationId: getExhibitsByLocationId
+      description: |
+        Returns the exhibits at the given location. Returns 404 when the location has no exhibits.
+
+        Example request: `GET /exhibits/location/1?sort=view_count&order=desc&page=1&page_size=5`
+      parameters:
+        - $ref: "#/components/parameters/LocationIdPathParam"
+        - $ref: "#/components/parameters/ExhibitSortQuery"
+        - $ref: "#/components/parameters/OrderQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/ExhibitPageSizeQuery"
+      responses:
+        "200":
+          description: List of exhibits at the specified location.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExhibitListResponse"
+        "400":
+          $ref: "#/components/responses/ExhibitBadRequest"
+        "404":
+          $ref: "#/components/responses/ExhibitNotFound"
+
+  /exhibits/objects:
+    get:
+      tags: [Exhibit Objects]
+      summary: Retrieve a list of exhibit objects
+      operationId: getExhibitObjects
+      parameters:
+        - name: exhibit_id
+          in: query
+          schema:
+            type: integer
+        - name: object_id
+          in: query
+          schema:
+            type: integer
+        - name: is_featured
+          in: query
+          description: Filter by featured status (boolean)
+          schema:
+            type: boolean
+        - name: tag
+          in: query
+          schema:
+            type: string
+        - name: added_after
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/ExhibitObjectSortQuery"
+        - $ref: "#/components/parameters/OrderQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
+      responses:
+        "200":
+          description: Successful response returning a list of exhibit objects.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExhibitObjectListResponse"
+        "400":
+          $ref: "#/components/responses/ExhibitBadRequest"
+
+  /exhibits/objects/{exhibit_object_id}:
+    get:
+      tags: [Exhibit Objects]
+      summary: Get exhibit object by ID
+      operationId: getExhibitObjectById
+      parameters:
+        - $ref: "#/components/parameters/ExhibitObjectIdPathParam"
+      responses:
+        "200":
+          description: Successful response with exhibit object details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExhibitObject"
+        "400":
+          $ref: "#/components/responses/ExhibitBadRequest"
+        "404":
+          $ref: "#/components/responses/ExhibitNotFound"
+
+  /exhibits/{exhibit_id}/objects:
+    get:
+      tags: [Exhibit Objects]
+      summary: Get exhibit objects by exhibit ID
+      operationId: getExhibitObjectsByExhibitId
+      description: "Example request: `GET /exhibits/1/objects?sort=display_order&order=asc&page=1&page_size=5`"
+      parameters:
+        - $ref: "#/components/parameters/ExhibitIdPathParam"
+        - $ref: "#/components/parameters/ExhibitObjectSortQuery"
+        - $ref: "#/components/parameters/OrderQuery"
+        - $ref: "#/components/parameters/PageQuery"
+        - $ref: "#/components/parameters/PageSizeQuery"
+      responses:
+        "200":
+          description: List of objects belonging to the exhibit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExhibitObjectListResponse"
+        "400":
+          $ref: "#/components/responses/ExhibitBadRequest"
+        "404":
+          $ref: "#/components/responses/ExhibitNotFound"
+
+  # ---------------------------------------------------------------- Cultures
+  /cultures:
+    get:
+      tags: [Cultures]
+      operationId: listCultures
+      summary: List cultures
+      description: |
+        Combines all supplied filters and returns the requested page with pagination
+        metadata. An out-of-range page falls back to page 1.
+
+        Example request combining pagination, filtering, and sorting
+        `GET /cultures?continent=europe&sort=name&order=asc&page=2&page_size=2`.
+        Use at least three matching records to test the second page.
+      parameters:
+        - name: culture_name
+          in: query
+          description: Match part of the culture name.
+          schema:
+            type: string
+          example: Greek
+        - name: region
+          in: query
+          description: Match part of the region.
+          schema:
+            type: string
+          example: Attica
+        - name: language_family
+          in: query
+          description: Match part of the language family.
+          schema:
+            type: string
+          example: Indo-European
+        - name: continent
+          in: query
+          description: Match the continent exactly after converting the input to lowercase.
+          schema:
+            $ref: "#/components/schemas/Continent"
+          example: europe
+        - name: is_extinct_culture
+          in: query
+          description: Use true for extinct cultures or false for cultures marked as active.
+          schema:
+            type: boolean
+          example: true
+        - name: sort
+          in: query
+          description: |
+            Sort by culture ID (id), name (name), region (region), continent
+            (continent), start year (start), end year (end), or creation time (created).
+          schema:
+            type: string
+            enum: [id, name, region, continent, start, end, created]
+            default: id
+          example: name
+        - name: order
+          in: query
+          description: Use asc for ascending or desc for descending. Uppercase also works.
+          schema:
+            type: string
+            enum: [asc, desc, ASC, DESC]
+            default: asc
+          example: asc
+        - name: page
+          in: query
+          description: Page number, starting at 1.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          example: 2
+        - name: page_size
+          in: query
+          description: Maximum number of records per page.
+          schema:
+            type: integer
+            minimum: 1
+            default: 5
+          example: 2
+      responses:
+        "200":
+          description: A page of matching cultures, with an empty data array if none match.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CultureList"
+              example:
+                meta:
+                  total: 1
+                  offset: 0
+                  current_page: 1
+                  page_size: 5
+                  total_pages: 1
+                data:
+                  - culture_id: 2
+                    culture_name: Ancient Greek
+                    region: Attica and Peloponnese
+                    continent: europe
+                    language_family: Indo-European
+                    time_period_start: -800
+                    time_period_end: -146
+                    description: Classical Hellenic civilization.
+                    is_extinct_culture: 1
+                    created_at: "2026-11-30 10:00:00"
+                    updated_at: "2026-11-30 10:00:00"
+        "400":
+          description: The page or page size is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CultureError"
+              example:
+                message: page and page_size must be positive integers.
+        "500":
+          description: Invalid sort field or direction, or an unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CultureError"
+
+    post:
+      tags: [Cultures]
+      operationId: createCulture
+      summary: Create a culture
+      description: |
+        Send a JSON object with `culture_name`. All other writable fields are optional.
+        The database assigns the culture ID and timestamps. Omitting
+        `is_extinct_culture` uses the database default of 0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CultureCreate"
+            example:
+              culture_name: QA Test Culture
+              time_period_start: -500
+      responses:
+        "201":
+          description: The culture was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CultureMessage"
+              example:
+                message: Culture created successfully.
+        "400":
+          $ref: "#/components/responses/InvalidCultureBody"
+        "500":
+          $ref: "#/components/responses/CultureServerError"
+
+  /cultures/{culture_id}:
+    parameters:
+      - $ref: "#/components/parameters/CultureId"
+    get:
+      tags: [Cultures]
+      operationId: getCultureById
+      summary: Get a culture by ID
+      description: |
+        Example request `GET /cultures/2`. Returns the requested culture as JSON.
+      responses:
+        "200":
+          description: The requested culture.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Culture"
+        "400":
+          description: The ID contains something other than one to nine digits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CultureError"
+        "404":
+          $ref: "#/components/responses/CultureNotFound"
+        "500":
+          $ref: "#/components/responses/CultureServerError"
+
+    put:
+      tags: [Cultures]
+      operationId: updateCulture
+      summary: Update a culture
+      description: |
+        Example request `PUT /cultures/2`. Include at least one writable field.
+        Omitted fields retain their stored values. Send null to clear a nullable field.
+        When changing one year, the service checks it against the other stored year.
+        An existing record with unchanged values still succeeds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CultureWrite"
+            example:
+              description: Updated description for the QA test.
+      responses:
+        "200":
+          description: The update succeeded, including when the supplied values were unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CultureMessage"
+              example:
+                message: Culture updated successfully.
+        "400":
+          $ref: "#/components/responses/InvalidCultureBody"
+        "404":
+          $ref: "#/components/responses/CultureNotFound"
+        "500":
+          $ref: "#/components/responses/CultureServerError"
+
+    delete:
+      tags: [Cultures]
+      operationId: deleteCulture
+      summary: Delete a culture
+      description: |
+        Send `DELETE /cultures/999999999` without a request body to test the
+        missing-ID response. To test a successful deletion, use the ID of an
+        existing unreferenced test record. An artifact reference can prevent
+        deletion and produce a server error.
+      responses:
+        "200":
+          description: The culture was deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CultureMessage"
+              example:
+                message: Culture deleted successfully.
+        "404":
+          $ref: "#/components/responses/CultureNotFound"
+        "500":
+          $ref: "#/components/responses/CultureServerError"
+
+  /cultures/{culture_id}/anthropology:
+    get:
+      tags: [Cultures]
+      operationId: getCultureAnthropology
+      summary: Get Smithsonian search results for a culture
+      description: |
+        Example request `GET /cultures/2/anthropology`. Searches Smithsonian Open
+        Access by the stored culture name and includes the upstream JSON in the response.
+      parameters:
+        - $ref: "#/components/parameters/CultureId"
+      responses:
+        "200":
+          description: Culture record and Smithsonian search results.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [culture, anthropology]
+                properties:
+                  culture:
+                    $ref: "#/components/schemas/Culture"
+                  anthropology:
+                    description: Upstream Smithsonian response, passed through by the API.
+                    type: [object, "null"]
+                    additionalProperties: true
+        "404":
+          $ref: "#/components/responses/CultureNotFound"
+        "500":
+          $ref: "#/components/responses/CultureServerError"
+
+  /cultures/{culture_id}/timeline:
+    get:
+      tags: [Cultures]
+      operationId: getCultureTimeline
+      summary: Get Harvard Art Museums records for a culture
+      description: |
+        Example request `GET /cultures/2/timeline`. Requests Harvard Art Museums
+        object records by the stored culture name. The server needs a configured
+        Harvard API key. The response includes the upstream JSON.
+      parameters:
+        - $ref: "#/components/parameters/CultureId"
+      responses:
+        "200":
+          description: Culture record and Harvard Art Museums object results.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [culture, timeline]
+                properties:
+                  culture:
+                    $ref: "#/components/schemas/Culture"
+                  timeline:
+                    description: Upstream Harvard response, passed through by the API.
+                    type: [object, "null"]
+                    additionalProperties: true
+        "404":
+          $ref: "#/components/responses/CultureNotFound"
+        "500":
+          $ref: "#/components/responses/CultureServerError"
+
+components:
+  parameters:
+    # ---------------------------------------------------- shared (artists, exhibits)
+    PageQuery:
+      name: page
+      in: query
+      description: Page number for pagination, starting at 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      example: 1
+    PageSizeQuery:
+      name: page_size
+      in: query
+      description: Number of items per page.
+      schema:
+        type: integer
+        minimum: 1
+        default: 10
+      example: 5
+    OrderQuery:
+      name: order
+      in: query
+      description: Sort direction (case-insensitive).
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: asc
+      example: desc
+
+    # ---------------------------------------------------- artists
+    ArtistId:
+      name: artist_id
+      in: path
+      required: true
+      description: Artist ID.
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+    ArtistFullName:
+      name: full_name
+      in: query
+      description: Filter by full name.
+      schema:
+        type: string
+      example: Vincent
+    ArtistDisplayName:
+      name: display_name
+      in: query
+      description: Filter by display name.
+      schema:
+        type: string
+      example: Van Gogh
+    ArtistNationality:
+      name: nationality
+      in: query
+      description: Filter by nationality.
+      schema:
+        type: string
+      example: Dutch
+    ArtistBirthDate:
+      name: birth_date
+      in: query
+      description: Filter by birth date.
+      schema:
+        type: string
+        format: date
+      example: "1853-03-30"
+    ArtistDeathDate:
+      name: death_date
+      in: query
+      description: Filter by death date.
+      schema:
+        type: string
+        format: date
+      example: "1890-07-29"
+    ArtistGender:
+      name: gender
+      in: query
+      description: Filter by gender.
+      schema:
+        type: string
+      example: male
+    ArtistSort:
+      name: sort
+      in: query
+      description: Field to sort by.
+      schema:
+        type: string
+        enum:
+          - artist_id
+          - full_name
+          - display_name
+          - nationality
+          - birth_date
+          - death_date
+          - gender
+        default: artist_id
+      example: full_name
+
+    # ---------------------------------------------------- artifacts
+    ArtifactId:
+      name: artifact_id
+      in: path
+      required: true
+      description: Artifact ID corresponding to object_id in the database.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 2147483647
+      example: 1
+    ArtifactSort:
+      name: sort
+      in: query
+      description: >-
+        Sort field. Ascending order is the default direction. Add a leading minus
+        sign for descending order, such as -title. Default field is title;
+        ties use object_id ascending. These defaults remain subject to team review.
+      schema:
+        type: string
+        enum:
+          - title
+          - "-title"
+          - start_year
+          - "-start_year"
+          - end_year
+          - "-end_year"
+          - acquisition_date
+          - "-acquisition_date"
+          - created_at
+          - "-created_at"
+        default: title
+      example: title
+    ArtifactPage:
+      name: page
+      in: query
+      description: Page number starting at 1. Defaults to 1. Explicit offset takes precedence.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+        default: 1
+      example: 1
+    ArtifactLimit:
+      name: limit
+      in: query
+      description: Number of artifacts per page. Default 10, maximum 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+      example: 10
+    ArtifactOffset:
+      name: offset
+      in: query
+      description: >-
+        Number of artifacts to skip. Overrides page when supplied. Otherwise
+        computed as (page - 1) * limit, which must not exceed 2147483647.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 2147483647
+      example: 0
+
+    # ---------------------------------------------------- exhibits
+    ExhibitNameQuery:
+      name: exhibit_name
+      in: query
+      description: Partial, case-insensitive match on exhibit_name.
+      schema:
+        type: string
+      example: art
+    ExhibitPageSizeQuery:
+      name: page_size
+      in: query
+      description: Number of exhibits per page, at most 50. A larger value returns 400.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+      example: 5
+    ExhibitVisibilityQuery:
+      name: visibility
+      in: query
+      description: Only exhibits with this visibility (case-insensitive, so PUBLIC also works).
+      schema:
+        type: string
+        enum: [public, private, unlisted]
+      example: public
+    ExhibitLocationIdQuery:
+      name: location_id
+      in: query
+      description: Only exhibits at this location.
+      schema:
+        type: integer
+        minimum: 1
+      example: 1
+    ExhibitIdPathParam:
+      name: exhibit_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    LocationIdPathParam:
+      name: location_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    ExhibitObjectIdPathParam:
+      name: exhibit_object_id
+      in: path
+      required: true
+      schema:
+        type: integer
+    ExhibitSortQuery:
+      name: sort
+      in: query
+      description: Field to sort by (lowercase).
+      schema:
+        type: string
+        enum:
+          [exhibit_id, location_id, visibility, created_at, view_count, exhibit_name]
+        default: exhibit_id
+    ExhibitObjectSortQuery:
+      name: sort
+      in: query
+      schema:
+        type: string
+        enum:
+          [
+            exhibit_object_id,
+            exhibit_id,
+            object_id,
+            display_order,
+            added_at,
+            updated_at,
+          ]
+        default: exhibit_object_id
+
+    # ---------------------------------------------------- cultures
+    CultureId:
+      name: culture_id
+      in: path
+      required: true
+      description: Numeric ID of the culture.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 999999999
+      example: 2
+
+  schemas:
+    # ---------------------------------------------------- root
+    Root:
+      type: object
+      description: API information and available resources.
+      required: [api, version, resources]
+      properties:
+        api:
+          type: string
+        version:
+          type: string
+        about:
+          type: string
+        authors:
+          type: string
+        resources:
+          type: array
+          items:
+            type: object
+            required: [uri, description]
+            properties:
+              uri:
+                type: string
+                description: Resource URL.
+              description:
+                type: string
+                description: Resource description.
+
+    # ---------------------------------------------------- artists
+    Artist:
+      type: object
+      description: Artist information.
+      required: [artist_id, full_name]
+      properties:
+        artist_id:
+          type: integer
+          minimum: 1
+          description: Artist ID.
+          examples: [1]
+        full_name:
+          type: string
+          maxLength: 150
+          description: Artist full name.
+          examples: [Vincent van Gogh]
+        display_name:
+          type: [string, "null"]
+          maxLength: 150
+          description: Artist display name.
+          examples: [Van Gogh]
+        nationality:
+          type: [string, "null"]
+          maxLength: 100
+          description: Artist nationality.
+          examples: [Dutch]
+        birth_date:
+          type: [string, "null"]
+          format: date
+          description: Artist birth date.
+          examples: ["1853-03-30"]
+        death_date:
+          type: [string, "null"]
+          format: date
+          description: Artist death date.
+          examples: ["1890-07-29"]
+        gender:
+          type: [string, "null"]
+          enum: [male, female, unknown, other, null]
+          description: Artist gender.
+          examples: [male]
+        biography:
+          type: [string, "null"]
+          description: Artist biography.
+        is_anonymous:
+          type: [integer, boolean, "null"]
+          description: Database boolean flag (whether the artist is anonymous).
+        wikidata_url:
+          type: [string, "null"]
+          maxLength: 255
+          description: Artist Wikidata URL.
+        created_at:
+          type: string
+          description: Artist creation timestamp.
+          readOnly: true
+
+    ArtistInput:
+      type: object
+      description: Artist data for creating an artist.
+      required: [full_name]
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: Artist full name.
+          examples: [Vincent van Gogh]
+        display_name:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 150
+          description: Artist display name.
+          examples: [Van Gogh]
+        nationality:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 100
+          description: Artist nationality.
+          examples: [Dutch]
+        birth_date:
+          type: [string, "null"]
+          format: date
+          description: Artist birth date.
+          examples: ["1853-03-30"]
+        death_date:
+          type: [string, "null"]
+          format: date
+          description: Artist death date.
+          examples: ["1890-07-29"]
+        gender:
+          type: [string, "null"]
+          enum: [male, female, unknown, other, null]
+          description: Artist gender.
+          examples: [male]
+        biography:
+          type: [string, "null"]
+          description: Artist biography.
+        is_anonymous:
+          type: [boolean, "null"]
+          description: Whether the artist is anonymous.
+          examples: [false]
+        wikidata_url:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 255
+          description: Artist Wikidata URL.
+
+    ArtistUpdate:
+      description: Artist data for updating an artist. Same fields as ArtistInput, plus an optional artist_id.
+      allOf:
+        - $ref: "#/components/schemas/ArtistInput"
+        - type: object
+          properties:
+            artist_id:
+              type: integer
+              description: If supplied, must match the path ID.
+
+    ArtistList:
+      type: object
+      required: [meta, data]
+      properties:
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Artist"
+
+    ArtistSuccess:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+
+    ArtistError:
+      type: object
+      description: Artist error body.
+      properties:
+        message:
+          type: string
+          description: Error message.
+
+    # ---------------------------------------------------- artifacts
+    Artifact:
+      type: object
+      description: >-
+        Artifact table columns. object_id is the database primary key matched by
+        public artifact_id. SQL BOOLEAN and DECIMAL values are JSON booleans and
+        numbers. All selected columns are returned; nullable values stay null.
+        Generated timestamps are omitted from seed examples because their actual
+        values are unknown. Timestamp timezone uses the PHP application timezone;
+        it must agree with the database session timezone.
+      required: [object_id, title]
+      properties:
+        object_id:
+          type: integer
+          format: int32
+          examples: [1]
+        title:
+          type: string
+          maxLength: 255
+          examples: [Statue of Hatshepsut]
+        object_name:
+          type: [string, "null"]
+          maxLength: 100
+          examples: [Statue]
+        department_id:
+          type: [integer, "null"]
+          format: int32
+          examples: [1]
+        culture_id:
+          type: [integer, "null"]
+          format: int32
+          examples: [1]
+        period_id:
+          type: [integer, "null"]
+          format: int32
+          examples: [1]
+        medium_id:
+          type: [integer, "null"]
+          format: int32
+          examples: [1]
+        object_date:
+          type: [string, "null"]
+          maxLength: 50
+          examples: [ca. 1473–1458 B.C.]
+        start_year:
+          type: [integer, "null"]
+          format: int32
+          examples: [-1473]
+        end_year:
+          type: [integer, "null"]
+          format: int32
+          examples: [-1458]
+        height_cm:
+          type: [number, "null"]
+          description: SQL DECIMAL(8,2), in centimeters.
+          minimum: -999999.99
+          maximum: 999999.99
+          examples: [245.0]
+        width_cm:
+          type: [number, "null"]
+          description: SQL DECIMAL(8,2), in centimeters.
+          minimum: -999999.99
+          maximum: 999999.99
+          examples: [80.0]
+        credit_line:
+          type: [string, "null"]
+          maxLength: 255
+          examples: [Museum Excavation, 1925]
+        is_highlight:
+          type: [boolean, "null"]
+          examples: [true]
+        is_public_domain:
+          type: [boolean, "null"]
+          examples: [true]
+        acquisition_date:
+          type: [string, "null"]
+          format: date
+          examples: ["1926-01-15"]
+        rights_and_reproduction:
+          type: [string, "null"]
+          enum: [public_domain, restricted, unknown, null]
+          examples: [public_domain]
+        created_at:
+          type: [string, "null"]
+          format: date-time
+        updated_at:
+          type: [string, "null"]
+          format: date-time
+
+    ArtifactWrite:
+      type: object
+      additionalProperties: false
+      required: [title]
+      description: >-
+        Writable artifact columns. Title cannot be blank. Generated fields are
+        rejected. Optional fields accept null. Foreign keys must reference existing
+        records.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+          examples: [Statue of Hatshepsut]
+        object_name:
+          type: [string, "null"]
+          maxLength: 100
+          examples: [Statue]
+        department_id:
+          type: [integer, "null"]
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          examples: [1]
+        culture_id:
+          type: [integer, "null"]
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          examples: [1]
+        period_id:
+          type: [integer, "null"]
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          examples: [1]
+        medium_id:
+          type: [integer, "null"]
+          format: int32
+          minimum: 1
+          maximum: 2147483647
+          examples: [1]
+        object_date:
+          type: [string, "null"]
+          maxLength: 50
+          examples: [ca. 1473–1458 B.C.]
+        start_year:
+          type: [integer, "null"]
+          format: int32
+          minimum: -2147483648
+          maximum: 2147483647
+          examples: [-1473]
+        end_year:
+          type: [integer, "null"]
+          format: int32
+          minimum: -2147483648
+          maximum: 2147483647
+          examples: [-1458]
+        height_cm:
+          type: [number, "null"]
+          description: SQL DECIMAL(8,2), in centimeters.
+          minimum: -999999.99
+          maximum: 999999.99
+          multipleOf: 0.01
+          examples: [245.0]
+        width_cm:
+          type: [number, "null"]
+          description: SQL DECIMAL(8,2), in centimeters.
+          minimum: -999999.99
+          maximum: 999999.99
+          multipleOf: 0.01
+          examples: [80.0]
+        credit_line:
+          type: [string, "null"]
+          maxLength: 255
+          examples: [Museum Excavation, 1925]
+        is_highlight:
+          type: [boolean, "null"]
+          examples: [true]
+        is_public_domain:
+          type: [boolean, "null"]
+          examples: [true]
+        acquisition_date:
+          type: [string, "null"]
+          format: date
+          examples: ["1926-01-15"]
+        rights_and_reproduction:
+          type: [string, "null"]
+          enum: [public_domain, restricted, unknown, null]
+          examples: [public_domain]
+
+    ArtifactError:
+      type: object
+      description: Artifact JSON error body. code matches the HTTP status.
+      required: [code, message]
+      properties:
+        code:
+          type: integer
+          enum: [400, 404, 406, 409, 415, 422, 500]
+          examples: [400]
+        message:
+          type: string
+          examples: [Invalid query parameter.]
+
+    # ---------------------------------------------------- exhibits
+    Exhibit:
+      type: object
+      properties:
+        exhibit_id:
+          type: integer
+        user_id:
+          type: integer
+        location_id:
+          type: integer
+        exhibit_name:
+          type: string
+        description:
+          type: [string, "null"]
+        is_public:
+          type: integer
+          enum: [0, 1]
+          description: 1 when the exhibit is public, 0 otherwise.
+        cover_image_url:
+          type: [string, "null"]
+        visibility:
+          type: string
+          enum: [private, public, unlisted]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        view_count:
+          type: integer
+        country_code:
+          type: string
+
+    ExhibitInput:
+      type: object
+      description: >-
+        Only the fields below are accepted; any other field (including exhibit_id, view_count,
+        created_at and updated_at) returns 422. user_id and location_id must refer to an existing
+        user and location, otherwise 422.
+      additionalProperties: false
+      required: [user_id, location_id, exhibit_name]
+      properties:
+        user_id:
+          type: integer
+          minimum: 1
+        location_id:
+          type: integer
+          minimum: 1
+        exhibit_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 65535
+        is_public:
+          type: boolean
+          default: false
+          description: Also accepts "true"/"false", 1/0 and "yes"/"no". Stored as 1 or 0.
+        cover_image_url:
+          type: string
+          minLength: 1
+          maxLength: 500
+        visibility:
+          type: string
+          enum: [private, public, unlisted]
+          default: private
+      example:
+        user_id: 1
+        location_id: 2
+        exhibit_name: Ancient Pottery
+        description: Pottery collection from the Bronze Age.
+        is_public: true
+        cover_image_url: https://example.com/pottery.jpg
+        visibility: public
+
+    ExhibitObject:
+      type: object
+      properties:
+        exhibit_object_id:
+          type: integer
+        exhibit_id:
+          type: integer
+        object_id:
+          type: integer
+        display_order:
+          type: integer
+        personal_note:
+          type: [string, "null"]
+        added_at:
+          type: string
+          format: date-time
+        is_featured:
+          type: integer
+          enum: [0, 1]
+          description: 1 when the object is featured, 0 otherwise.
+        highlight_color:
+          type: [string, "null"]
+          maxLength: 20
+        tag:
+          type: [string, "null"]
+          enum: [favorite, to_research, loaned, archived, null]
+        updated_at:
+          type: string
+          format: date-time
+
+    PaginationMeta:
+      type: object
+      description: Pagination metadata used by the exhibit and culture list endpoints.
+      required: [total, offset, current_page, page_size, total_pages]
+      properties:
+        total:
+          type: integer
+          description: Total number of items matching the request.
+        offset:
+          type: integer
+          description: Number of skipped records.
+        current_page:
+          type: integer
+          description: Page returned by the API.
+        page_size:
+          type: integer
+          description: Maximum records per page.
+        total_pages:
+          type: integer
+          description: Number of pages for all matching records.
+      example:
+        total: 10
+        offset: 0
+        current_page: 1
+        page_size: 2
+        total_pages: 5
+
+    ExhibitListResponse:
+      type: object
+      properties:
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Exhibit"
+
+    ExhibitObjectListResponse:
+      type: object
+      properties:
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExhibitObject"
+
+    ExhibitSuccess:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        data:
+          type: [object, "null"]
+
+    ExhibitError:
+      type: object
+      description: Error body produced by the custom HttpErrorHandler.
+      properties:
+        code:
+          type: integer
+          description: The HTTP status code.
+        type:
+          type: string
+          description: The exception class name.
+        message:
+          type: string
+          description: The specific error message(s).
+        description:
+          type: string
+          description: A general description of the error type.
+
+    # ---------------------------------------------------- cultures
+    Continent:
+      type: string
+      enum:
+        [
+          africa,
+          asia,
+          europe,
+          north_america,
+          south_america,
+          oceania,
+          antarctica,
+        ]
+
+    CultureFields:
+      type: object
+      minProperties: 1
+      properties:
+        culture_name:
+          type: string
+          maxLength: 100
+        region:
+          type: [string, "null"]
+          maxLength: 100
+        continent:
+          anyOf:
+            - $ref: "#/components/schemas/Continent"
+            - type: "null"
+        language_family:
+          type: [string, "null"]
+          maxLength: 100
+        time_period_start:
+          type: [integer, "null"]
+          description: Start year. Use a negative number for BCE.
+        time_period_end:
+          type: [integer, "null"]
+          description: End year. Use a negative number for BCE.
+        description:
+          type: [string, "null"]
+        is_extinct_culture:
+          type: [integer, "null"]
+          enum: [0, 1, null]
+          description: 1 means extinct. 0 means marked as active.
+
+    CultureWrite:
+      allOf:
+        - $ref: "#/components/schemas/CultureFields"
+      unevaluatedProperties: false
+      description: |
+        Only the fields defined here are writable. The start year must be at or
+        before the end year when both have values.
+      properties:
+        culture_name:
+          minLength: 1
+          description: Letters, combining marks, spaces, apostrophes, dashes, commas, periods, and parentheses.
+        region:
+          minLength: 1
+          description: Uses the same allowed characters as the culture name.
+        language_family:
+          minLength: 1
+          description: Letters, combining marks, spaces, and dashes.
+        description:
+          minLength: 1
+          maxLength: 5000
+        time_period_start:
+          minimum: -10000
+          maximum: 2100
+        time_period_end:
+          minimum: -10000
+          maximum: 2100
+
+    CultureCreate:
+      allOf:
+        - $ref: "#/components/schemas/CultureWrite"
+        - type: object
+          required: [culture_name]
+
+    Culture:
+      allOf:
+        - $ref: "#/components/schemas/CultureFields"
+        - type: object
+          required:
+            [
+              culture_id,
+              culture_name,
+              region,
+              continent,
+              language_family,
+              time_period_start,
+              time_period_end,
+              description,
+              is_extinct_culture,
+              created_at,
+              updated_at,
+            ]
+          properties:
+            culture_id:
+              type: integer
+            created_at:
+              type: [string, "null"]
+              description: Database timestamp in YYYY-MM-DD HH:MM:SS format.
+            updated_at:
+              type: [string, "null"]
+              description: Database timestamp in YYYY-MM-DD HH:MM:SS format.
+
+    CultureList:
+      type: object
+      required: [meta, data]
+      properties:
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Culture"
+
+    CultureMessage:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+
+    CultureError:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+      additionalProperties: true
+
+  responses:
+    # ---------------------------------------------------- artists
+    ArtistBadRequest:
+      description: Invalid request.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtistError"
+    ArtistNotFound:
+      description: Artist not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtistError"
+    ArtistValidationError:
+      description: Artist data failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtistError"
+    ArtistServerError:
+      description: Server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtistError"
+
+    # ---------------------------------------------------- artifacts
+    ArtifactBadRequest:
+      description: >-
+        Malformed JSON object, invalid GET artifact_id, filter, sort, or pagination parameter.
+        For example, a non-integer ID, invalid boolean, unsupported sort field,
+        page or limit below 1, limit above 100, offset below 0, or unknown query
+        parameters. Malformed Accept quality values also return 400.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactError"
+          example:
+            code: 400
+            message: page must be an integer between 1 and 2147483647.
+    ArtifactNotFound:
+      description: Artifact not found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactError"
+          example:
+            code: 404
+            message: Artifact not found.
+    ArtifactNotAcceptable:
+      description: The Accept header excludes application/json and compatible wildcards.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactError"
+          example:
+            code: 406
+            message: Only application/json responses are available.
+    ArtifactConflict:
+      description: Artifact is referenced by an image, artist, or exhibit.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactError"
+    ArtifactUnsupportedMediaType:
+      description: Content-Type must be application/json.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactError"
+    ArtifactValidationError:
+      description: Invalid fields, types, relationships, or mismatched deletion ID; message includes validation details.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactError"
+    ArtifactServerError:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ArtifactError"
+          example:
+            code: 500
+            message: Internal server error.
+    ArtifactWriteSuccess:
+      description: Artifact updated or deleted successfully.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              code:
+                type: integer
+                examples: [200]
+              message:
+                type: string
+
+    # ---------------------------------------------------- exhibits
+    ExhibitBadRequest:
+      description: Invalid request data, parameter type, or ID.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ExhibitError"
+          example:
+            code: 400
+            type: HttpBadRequestException
+            message: The exhibit ID must be a positive integer.
+            description: The server cannot or will not process the request due to an apparent client error.
+    ExhibitNotFound:
+      description: The requested resource could not be found.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ExhibitError"
+          example:
+            code: 404
+            type: HttpNotFoundException
+            message: "No exhibit found for the ID: 99"
+            description: The requested resource could not be found. Please verify the URI and try again.
+    ExhibitValidationError:
+      description: The request body is empty or failed validation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ExhibitError"
+          example:
+            code: 422
+            type: HttpValidationException
+            message: exhibit_name is required and must be a string of 1 to 150 characters.
+            description: The server cannot process the contained instructions.
+
+    # ---------------------------------------------------- cultures
+    InvalidCultureBody:
+      description: The body is empty, contains unsupported fields, or fails field validation.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CultureError"
+    CultureNotFound:
+      description: No culture exists for the supplied ID.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CultureError"
+    CultureServerError:
+      description: A server, database, or upstream service error prevented the request from completing.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CultureError"

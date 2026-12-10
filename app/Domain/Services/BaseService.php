@@ -115,10 +115,11 @@ abstract class BaseService
         if (!is_string($data[$parameterName] ?? null)) {
             return false;
         }
-        $v = $this->v->withData($data);
-        $v->rule('lengthBetween', $parameterName, $min, $max);
 
-        return $v->validate();
+        //checking the length manually, some reason the lib's validator skips this
+        $length = mb_strlen($data[$parameterName]);
+
+        return $length >= $min && $length <= $max;
     }
 
     /**

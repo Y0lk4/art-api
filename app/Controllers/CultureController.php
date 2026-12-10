@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Helpers\Core\AppSettings;
 use GuzzleHttp\Client;
 use App\Domain\Models\CultureModel;
 use App\Domain\Services\CulturesService;
@@ -16,14 +17,27 @@ class CultureController extends BaseController
     public function __construct(
         private CultureModel $cultures_model,
         private CulturesService $cultures_service,
-        private ContainerInterface $container
-    ) {
-        $this->container = $container;
-    }
+        private AppSettings $app_settings
+    ) {}
 
     public function handleGetCultures(Request $request, Response $response): Response
     {
         $filters = $request->getQueryParams();
+        $page = filter_var($filters['page'] ?? 1, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        $page_size = filter_var($filters['page_size'] ?? 5, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        if ($page === false || $page_size === false) {
+            throw new HttpBadRequestException(
+                $request,
+                "page and page_size must be positive integers."
+            );
+        }
+        $this->cultures_model->setPaginationOptions($page, $page_size);
         $cultures = $this->cultures_model->getCultures($filters);
         return $this->renderJson($response, $cultures);
     }
@@ -34,7 +48,6 @@ class CultureController extends BaseController
         if (preg_match($pattern, $culture_id) === 0) {
             throw new HttpBadRequestException($request, "Invalid culture ID format.");
         }
-        echo "Valid";
         $culture = $this->cultures_model->getCultureById($culture_id);
         if (empty($culture) || !is_array($culture) && $culture === false) {
             throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
@@ -64,15 +77,16 @@ class CultureController extends BaseController
     public function handleGetCultureTimeline(Request $request, Response $response, array $args): Response
     {
         $client = new Client();
-        $settings = $this->container->get('settings');
-        $apiKey = $settings['harvard_api_key'];
-
+       
 
         $culture_id = $args["culture_id"];
         $culture = $this->cultures_model->getCultureById($culture_id);
         if (empty($culture) || !is_array($culture) && $culture === false) {
             throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
         }
+
+        $apiKey = $this->app_settings->get('harvard_api_key');
+
         $cultureName = $culture['culture_name'];
 
         $apiResponse = $client->request('GET','https://api.harvardartmuseums.org/object',[
@@ -95,10 +109,14 @@ class CultureController extends BaseController
     public function handleCreateCulture(Request $request, Response $response): Response
     {
         $data = $request->getParsedBody();
-        if (empty($data)) {
+        if (!is_array($data) || empty($data)) {
             throw new HttpBadRequestException($request, "No data provided for creating culture.");
         }
-        $this->cultures_model->createCultures([$data]);
+        $result = $this->cultures_service->doCreateCultures($data);
+        if ($result->isFailure()) {
+            throw new HttpBadRequestException($request, $result->getMessage());
+        }
+        
         return $this->renderJson($response, ["message" => "Culture created successfully."], 201);
     }
 
@@ -106,12 +124,12 @@ class CultureController extends BaseController
     {
         $culture_id = $args["culture_id"];
         $data = $request->getParsedBody();
-        if (empty($data)) {
+        if (!is_array($data) || empty($data)) {
             throw new HttpBadRequestException($request, "No data provided for updating culture.");
         }
-        $updated = $this->cultures_model->updateCulture($culture_id, $data);
-        if ($updated === 0) {
-            throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
+        $result = $this->cultures_service->doUpdateCultures($culture_id, $data);
+        if ($result->isFailure()) {
+            throw new HttpBadRequestException($request, $result->getMessage());
         }
         return $this->renderJson($response, ["message" => "Culture updated successfully."], 200);
     }
@@ -119,8 +137,8 @@ class CultureController extends BaseController
     public function handleDeleteCulture(Request $request, Response $response, array $args): Response
     {
         $culture_id = $args["culture_id"];
-        $deleted = $this->cultures_model->deleteCulture($culture_id);
-        if ($deleted === 0) {
+        $result = $this->cultures_service->doDeleteCultures($culture_id);
+        if ($result->isFailure()) {
             throw new HttpNotFoundException($request, "No culture found for the ID: " . $culture_id);
         }
         return $this->renderJson($response, ["message" => "Culture deleted successfully."], 200);

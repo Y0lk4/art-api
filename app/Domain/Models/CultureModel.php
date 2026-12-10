@@ -65,7 +65,6 @@ class CultureModel extends BaseModel
         $actualField = $sortMap[$sortBy] ?? 'id';
        
         $sql .= " ORDER BY {$actualField} {$order}";
-
         $culture = $this->paginate($sql, $filter_values);
 
         return $culture;

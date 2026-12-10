@@ -1,137 +1,167 @@
-openapi: 3.0.3
-
+openapi: 3.1.0
 info:
-  title: Art & Artifacts API - Culture Resource
-  description: >
-    Read and write documentation for the culture resource of the Art & Artifacts
-    web service. Cultures group the artifacts of the collection and can be
-    browsed, filtered, sorted, paginated, created, updated, and deleted.
+  title: Art & Artifacts API - Culture
   version: 1.0.0
+  description: |
+    Culture resource reference for QA testing.
 
+    | Endpoint | Methods | Pagination | Filtering | Sorting |
+    | --- | --- | --- | --- | --- |
+    | `/cultures` | GET, POST | GET uses `page` (default 1) and `page_size` (default 5) | GET by `culture_name`, `region`, `language_family`, `continent`, `is_extinct_culture` | GET uses `sort` and `order` |
+    | `/cultures/{culture_id}` | GET, PUT, DELETE | None | None | None |
+    | `/cultures/{culture_id}/anthropology` | GET | None | None | None |
+    | `/cultures/{culture_id}/timeline` | GET | None | None | None |
+
+    The Culture routes include one POST operation, which creates a culture.
 servers:
-  - url: http://localhost/art-api
-    description: Local development server
-
+  - url: http://localhost:8080
+    description: Local Docker server
 tags:
   - name: Cultures
-    description: Operations on the culture resource
+    description: Culture records and related museum data.
 
 paths:
   /cultures:
     get:
-      tags:
-        - Cultures
-      summary: List cultures
-      description: >
-        Returns a paginated list of cultures. Results can be filtered by name,
-        continent, region, language family and extinct status, and sorted by
-        name or by the start of the culture's time period.
+      tags: [Cultures]
       operationId: listCultures
+      summary: List cultures
+      description: |
+        Combines all supplied filters and returns the requested page with pagination
+        metadata. An out-of-range page falls back to page 1.
+
+        Example request combining pagination, filtering, and sorting
+        `GET /cultures?continent=europe&sort=name&order=asc&page=2&page_size=2`.
+        Use at least three matching records to test the second page.
       parameters:
         - name: culture_name
           in: query
-          description: Partial, case-insensitive match on the culture name.
-          required: false
-          schema:
-            type: string
-            example: japan
-        - name: continent
-          in: query
-          description: Only return cultures from this continent.
-          required: false
-          schema:
-            $ref: '#/components/schemas/Continent'
+          description: Match part of the culture name.
+          schema: {type: string}
+          example: Greek
         - name: region
           in: query
-          description: Only return cultures from this region (exact match).
-          required: false
-          schema:
-            type: string
-            example: East Asia
+          description: Match part of the region.
+          schema: {type: string}
+          example: Attica
         - name: language_family
           in: query
-          description: Only return cultures belonging to this language family (exact match).
-          required: false
+          description: Match part of the language family.
+          schema: {type: string}
+          example: Indo-European
+        - name: continent
+          in: query
+          description: Match the continent exactly after converting the input to lowercase.
           schema:
-            type: string
-            example: Japonic
+            $ref: '#/components/schemas/Continent'
+          example: europe
         - name: is_extinct_culture
           in: query
-          description: When true, only extinct cultures; when false, only cultures that are not extinct.
-          required: false
-          schema:
-            type: boolean
+          description: Use true for extinct cultures or false for cultures marked as active.
+          schema: {type: boolean}
+          example: true
         - name: sort
           in: query
-          description: Field to sort by.
-          required: false
+          description: |
+            Sort by culture ID (id), name (name), region (region), continent
+            (continent), start year (start), end year (end), or creation time (created).
           schema:
             type: string
-            enum:
-              - culture_name
-              - time_period_start
-            default: culture_name
-          example: culture_name
+            enum: [id, name, region, continent, start, end, created]
+            default: id
+          example: name
         - name: order
           in: query
-          description: Sort direction (ascending or descending).
-          required: false
+          description: Use asc for ascending or desc for descending. Uppercase also works.
           schema:
             type: string
-            enum:
-              - asc
-              - desc
+            enum: [asc, desc, ASC, DESC]
             default: asc
           example: asc
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/LimitParam'
+        - name: page
+          in: query
+          description: Page number, starting at 1.
+          schema: {type: integer, minimum: 1, default: 1}
+          example: 2
+        - name: page_size
+          in: query
+          description: Maximum number of records per page.
+          schema: {type: integer, minimum: 1, default: 5}
+          example: 2
       responses:
         '200':
-          description: A page of cultures.
+          description: A page of matching cultures, with an empty data array if none match.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CultureListResponse'
+                $ref: '#/components/schemas/CultureList'
+              example:
+                meta: {total: 1, offset: 0, current_page: 1, page_size: 5, total_pages: 1}
+                data:
+                  - culture_id: 2
+                    culture_name: Ancient Greek
+                    region: Attica and Peloponnese
+                    continent: europe
+                    language_family: Indo-European
+                    time_period_start: -800
+                    time_period_end: -146
+                    description: Classical Hellenic civilization.
+                    is_extinct_culture: 1
+                    created_at: '2026-11-30 10:00:00'
+                    updated_at: '2026-11-30 10:00:00'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: The page or page size is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {message: page and page_size must be positive integers.}
+        '500':
+          description: Invalid sort field or direction, or an unexpected server error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
     post:
-      tags:
-        - Cultures
-      summary: Create a new culture
-      description: Creates a new culture record in the database.
+      tags: [Cultures]
       operationId: createCulture
+      summary: Create a culture
+      description: |
+        Send a JSON object with `culture_name`. All other writable fields are optional.
+        The database assigns the culture ID and timestamps. Omitting
+        `is_extinct_culture` uses the database default of 0.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CultureInput'
+              $ref: '#/components/schemas/CultureCreate'
+            example:
+              culture_name: QA Test Culture
+              time_period_start: -500
       responses:
         '201':
-          description: Culture created successfully.
+          description: The culture was created.
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - message
-                properties:
-                  message:
-                    type: string
-                    example: Culture created successfully.
+                $ref: '#/components/schemas/Message'
+              example: {message: Culture created successfully.}
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/InvalidCultureBody'
+        '500':
+          $ref: '#/components/responses/ServerError'
 
   /cultures/{culture_id}:
+    parameters:
+      - $ref: '#/components/parameters/CultureId'
     get:
-      tags:
-        - Cultures
-      summary: Get a culture by id
-      description: Returns a single culture.
+      tags: [Cultures]
       operationId: getCultureById
-      parameters:
-        - $ref: '#/components/parameters/CultureIdParam'
+      summary: Get a culture by ID
+      description: |
+        Example request `GET /cultures/2`. Returns the requested culture as JSON.
       responses:
         '200':
           description: The requested culture.
@@ -140,313 +170,285 @@ paths:
               schema:
                 $ref: '#/components/schemas/Culture'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: The ID contains something other than one to nine digits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/CultureNotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
 
     put:
-      tags:
-        - Cultures
-      summary: Update an existing culture
-      description: Updates an existing culture record by ID.
+      tags: [Cultures]
       operationId: updateCulture
-      parameters:
-        - $ref: '#/components/parameters/CultureIdParam'
+      summary: Update a culture
+      description: |
+        Example request `PUT /cultures/2`. Include at least one writable field.
+        Omitted fields retain their stored values. Send null to clear a nullable field.
+        When changing one year, the service checks it against the other stored year.
+        An existing record with unchanged values still succeeds.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CultureInput'
+              $ref: '#/components/schemas/CultureWrite'
+            example:
+              description: Updated description for the QA test.
       responses:
         '200':
-          description: Culture updated successfully.
+          description: The update succeeded, including when the supplied values were unchanged.
           content:
             application/json:
               schema:
-                type: object
-                required:
-                  - message
-                properties:
-                  message:
-                    type: string
-                    example: Culture updated successfully.
+                $ref: '#/components/schemas/Message'
+              example: {message: Culture updated successfully.}
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/InvalidCultureBody'
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/CultureNotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
 
     delete:
-      tags:
-        - Cultures
-      summary: Delete a culture
-      description: Deletes a culture by its unique identifier.
+      tags: [Cultures]
       operationId: deleteCulture
-      parameters:
-        - $ref: '#/components/parameters/CultureIdParam'
+      summary: Delete a culture
+      description: |
+        Send `DELETE /cultures/999999999` without a request body to test the
+        missing-ID response. To test a successful deletion, use the ID of an
+        existing unreferenced test record. An artifact reference can prevent
+        deletion and produce a server error.
       responses:
         '200':
-          description: Culture deleted successfully.
+          description: The culture was deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example: {message: Culture deleted successfully.}
+        '404':
+          $ref: '#/components/responses/CultureNotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /cultures/{culture_id}/anthropology:
+    get:
+      tags: [Cultures]
+      operationId: getCultureAnthropology
+      summary: Get Smithsonian search results for a culture
+      description: |
+        Example request `GET /cultures/2/anthropology`. Searches Smithsonian Open
+        Access by the stored culture name and includes the upstream JSON in the response.
+      parameters:
+        - $ref: '#/components/parameters/CultureId'
+      responses:
+        '200':
+          description: Culture record and Smithsonian search results.
           content:
             application/json:
               schema:
                 type: object
-                required:
-                  - message
+                required: [culture, anthropology]
                 properties:
-                  message:
-                    type: string
-                    example: Culture deleted successfully.
+                  culture:
+                    $ref: '#/components/schemas/Culture'
+                  anthropology:
+                    description: Upstream Smithsonian response, passed through by the API.
+                    type: [object, 'null']
+                    additionalProperties: true
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/CultureNotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
 
-  /cultures/{culture_id}/artifacts:
+  /cultures/{culture_id}/timeline:
     get:
-      tags:
-        - Cultures
-      summary: List the artifacts of a culture
-      description: >
-        Returns a paginated list of the artifacts that belong to the given
-        culture (one culture has many artifacts).
-      operationId: listCultureArtifacts
+      tags: [Cultures]
+      operationId: getCultureTimeline
+      summary: Get Harvard Art Museums records for a culture
+      description: |
+        Example request `GET /cultures/2/timeline`. Requests Harvard Art Museums
+        object records by the stored culture name. The server needs a configured
+        Harvard API key. The response includes the upstream JSON.
       parameters:
-        - $ref: '#/components/parameters/CultureIdParam'
-        - $ref: '#/components/parameters/PageParam'
-        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CultureId'
       responses:
         '200':
-          description: A page of artifacts belonging to the culture.
+          description: Culture record and Harvard Art Museums object results.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CultureArtifactListResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+                type: object
+                required: [culture, timeline]
+                properties:
+                  culture:
+                    $ref: '#/components/schemas/Culture'
+                  timeline:
+                    description: Upstream Harvard response, passed through by the API.
+                    type: [object, 'null']
+                    additionalProperties: true
         '404':
-          $ref: '#/components/responses/NotFound'
+          $ref: '#/components/responses/CultureNotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
 
 components:
   parameters:
-    CultureIdParam:
+    CultureId:
       name: culture_id
       in: path
-      description: Unique identifier of the culture.
       required: true
+      description: Numeric ID of the culture.
       schema:
         type: integer
         minimum: 1
-        example: 1
-
-    PageParam:
-      name: page
-      in: query
-      description: Page number (starts at 1).
-      required: false
-      schema:
-        type: integer
-        minimum: 1
-        default: 1
-
-    LimitParam:
-      name: limit
-      in: query
-      description: Number of items per page.
-      required: false
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 100
-        default: 20
+        maximum: 999999999
+      example: 2
 
   schemas:
     Continent:
       type: string
-      description: Continent a culture belongs to.
-      enum:
-        - africa
-        - asia
-        - europe
-        - north_america
-        - south_america
-        - oceania
-        - antarctica
+      enum: [africa, asia, europe, north_america, south_america, oceania, antarctica]
+
+    CultureFields:
+      type: object
+      minProperties: 1
+      properties:
+        culture_name:
+          type: string
+          maxLength: 100
+        region:
+          type: [string, 'null']
+          maxLength: 100
+        continent:
+          anyOf:
+            - $ref: '#/components/schemas/Continent'
+            - type: 'null'
+        language_family:
+          type: [string, 'null']
+          maxLength: 100
+        time_period_start:
+          type: [integer, 'null']
+          description: Start year. Use a negative number for BCE.
+        time_period_end:
+          type: [integer, 'null']
+          description: End year. Use a negative number for BCE.
+        description:
+          type: [string, 'null']
+        is_extinct_culture:
+          type: [integer, 'null']
+          enum: [0, 1, null]
+          description: 1 means extinct. 0 means marked as active.
+
+    CultureWrite:
+      allOf:
+        - $ref: '#/components/schemas/CultureFields'
+      unevaluatedProperties: false
+      description: |
+        Only the fields defined here are writable. The start year must be at or
+        before the end year when both have values.
+      properties:
+        culture_name:
+          minLength: 1
+          description: Letters, combining marks, spaces, apostrophes, dashes, commas, periods, and parentheses.
+        region:
+          minLength: 1
+          description: Uses the same allowed characters as the culture name.
+        language_family:
+          minLength: 1
+          description: Letters, combining marks, spaces, and dashes.
+        description:
+          minLength: 1
+          maxLength: 5000
+        time_period_start:
+          minimum: -10000
+          maximum: 2100
+        time_period_end:
+          minimum: -10000
+          maximum: 2100
+
+    CultureCreate:
+      allOf:
+        - $ref: '#/components/schemas/CultureWrite'
+        - type: object
+          required: [culture_name]
 
     Culture:
-      type: object
-      required:
-        - culture_id
-        - culture_name
-        - is_extinct_culture
-      properties:
-        culture_id:
-          type: integer
-          example: 1
-        culture_name:
-          type: string
-          example: Japanese
-        region:
-          type: string
-          nullable: true
-          example: East Asia
-        continent:
-          allOf:
-            - $ref: '#/components/schemas/Continent'
-          nullable: true
-        language_family:
-          type: string
-          nullable: true
-          example: Japonic
-        time_period_start:
-          type: integer
-          nullable: true
-          description: Start year of the culture's time period (negative for BCE).
-          example: -300
-        time_period_end:
-          type: integer
-          nullable: true
-          description: End year of the culture's time period (negative for BCE). Null if ongoing.
-          example: null
-        description:
-          type: string
-          nullable: true
-          example: Culture of the Japanese archipelago.
-        is_extinct_culture:
-          type: boolean
-          example: false
+      allOf:
+        - $ref: '#/components/schemas/CultureFields'
+        - type: object
+          required: [culture_id, culture_name, region, continent, language_family, time_period_start, time_period_end, description, is_extinct_culture, created_at, updated_at]
+          properties:
+            culture_id:
+              type: integer
+            created_at:
+              type: [string, 'null']
+              description: Database timestamp in YYYY-MM-DD HH:MM:SS format.
+            updated_at:
+              type: [string, 'null']
+              description: Database timestamp in YYYY-MM-DD HH:MM:SS format.
 
-    CultureInput:
+    CultureList:
       type: object
-      required:
-        - culture_name
-        - continent
-        - is_extinct_culture
+      required: [meta, data]
       properties:
-        culture_name:
-          type: string
-          example: Japanese
-        region:
-          type: string
-          nullable: true
-          example: East Asia
-        continent:
-          $ref: '#/components/schemas/Continent'
-        language_family:
-          type: string
-          nullable: true
-          example: Japonic
-        time_period_start:
-          type: integer
-          nullable: true
-          example: -300
-        time_period_end:
-          type: integer
-          nullable: true
-          example: null
-        description:
-          type: string
-          nullable: true
-          example: Culture of the Japanese archipelago.
-        is_extinct_culture:
-          type: boolean
-          example: false
-
-    PaginationMeta:
-      type: object
-      required:
-        - page
-        - limit
-        - total
-        - total_pages
-      properties:
-        page:
-          type: integer
-          example: 1
-        limit:
-          type: integer
-          example: 20
-        total:
-          type: integer
-          description: Total number of items matching the request.
-          example: 42
-        total_pages:
-          type: integer
-          example: 3
-
-    CultureListResponse:
-      type: object
-      required:
-        - data
-        - meta
-      properties:
+        meta:
+          type: object
+          required: [total, offset, current_page, page_size, total_pages]
+          properties:
+            total:
+              type: integer
+              description: Number of records matching the filters.
+            offset:
+              type: integer
+              description: Number of skipped records.
+            current_page:
+              type: integer
+              description: Page returned by the API.
+            page_size:
+              type: integer
+              description: Maximum records per page.
+            total_pages:
+              type: integer
+              description: Number of pages for all matching records.
         data:
           type: array
           items:
             $ref: '#/components/schemas/Culture'
-        meta:
-          $ref: '#/components/schemas/PaginationMeta'
 
-    ArtifactSummary:
+    Message:
       type: object
+      required: [message]
       properties:
-        object_id:
-          type: integer
-          example: 436535
-        title:
+        message:
           type: string
-          example: Wheat Field with Cypresses
-        object_name:
-          type: string
-          nullable: true
-          example: Painting
-        object_date:
-          type: string
-          nullable: true
-          example: '1889'
-
-    CultureArtifactListResponse:
-      type: object
-      required:
-        - data
-        - meta
-      properties:
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/ArtifactSummary'
-        meta:
-          $ref: '#/components/schemas/PaginationMeta'
 
     Error:
       type: object
-      required:
-        - code
-        - type
-        - message
-        - description
+      required: [message]
       properties:
-        code:
-          type: integer
-          example: 400
-        type:
-          type: string
-          example: InvalidArgumentException
         message:
           type: string
-          example: 'Invalid sort field: hacker'
-        description:
-          type: string
-          example: Bad Request
+      additionalProperties: true
 
   responses:
-    BadRequest:
-      description: The request is malformed or a parameter has an invalid value.
+    InvalidCultureBody:
+      description: The body is empty, contains unsupported fields, or fails field validation.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-
-    NotFound:
-      description: The requested resource does not exist.
+    CultureNotFound:
+      description: No culture exists for the supplied ID.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServerError:
+      description: A server, database, or upstream service error prevented the request from completing.
       content:
         application/json:
           schema:
