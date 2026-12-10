@@ -17,7 +17,6 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
 use Slim\Exception\HttpForbiddenException;
 use Slim\Exception\HttpUnauthorizedException;
-use Slim\Routing\RouteContext;
 use UnexpectedValueException;
 
 class AuthMiddleware implements MiddlewareInterface
@@ -31,12 +30,6 @@ class AuthMiddleware implements MiddlewareInterface
 
     public function process(Request $request, RequestHandler $handler): ResponseInterface
     {
-        $routeName = RouteContext::fromRequest($request)->getRoute()?->getName();
-
-        if (in_array($routeName, ['auth.login', 'auth.register'], true)) {
-            return $handler->handle($request);
-        }
-
         $jwtSettings = $this->appSettings->get('jwt');
         $authorization = trim($request->getHeaderLine('Authorization'));
 

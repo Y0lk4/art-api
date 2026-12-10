@@ -10,14 +10,3 @@ CREATE TABLE IF NOT EXISTS ws_users (
     last_login      TIMESTAMP NULL,
     profile_bio     TEXT
 );
-
--- Update databases that already have the old account roles.
-ALTER TABLE ws_users
-    MODIFY role ENUM('visitor','member','curator','admin','general') DEFAULT 'general';
-
-UPDATE ws_users
-SET role = 'general'
-WHERE role IS NULL OR role IN ('visitor', 'member', 'curator');
-
-ALTER TABLE ws_users
-    MODIFY role ENUM('general','admin') NOT NULL DEFAULT 'general';
