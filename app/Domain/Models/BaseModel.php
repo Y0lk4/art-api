@@ -8,6 +8,8 @@ use PDO;
 use App\Helpers\Core\PDOService;
 use Exception;
 use App\Helpers\PaginationHelper;
+use App\Helpers\LogHelper;
+use Monolog\Logger;
 
 /**
  * A wrapper class for interacting with a MySQL DB using the PDO API.
@@ -20,6 +22,9 @@ abstract class BaseModel
      * holds a handle to a database connection.
      */
     private ?PDO $db = null;
+
+    // holds the db logger
+    private Logger $db_logger;
 
     /**
      * The index of the current page.
@@ -40,6 +45,7 @@ abstract class BaseModel
     public function __construct(PDOService $pdo)
     {
         $this->db = $pdo->getPDO();
+        $this->db_logger = LogHelper::makeDatabaseLogger();
     }
 
     /**
@@ -96,6 +102,21 @@ abstract class BaseModel
         return $baseMessage . " Original error: " . $originalMessage;
     }
 
+    private function describeQuery(string $sql, array $args): array
+    {
+        return [
+            'sql' => preg_replace('/\s+/', ' ', trim($sql)),
+            'params' => array_keys($args),
+        ];
+    }
+
+    private function logQuery(string $sql, array $args): void
+    {
+        $data = $this->describeQuery($sql, $args);
+
+        $this->db_logger->debug('Query', $data);
+    }
+
     /**
      * Executes a SQL query with the provided arguments.
      *
@@ -115,6 +136,7 @@ abstract class BaseModel
                 if ($stmt === false) {
                     throw new Exception("Query execution failed. Check your SQL syntax and table/column names.");
                 }
+                $this->logQuery($sql, $args);
                 return $stmt;
             }
 
@@ -141,8 +163,13 @@ abstract class BaseModel
                     throw new Exception("Statement execution failed. Make sure your parameter array matches the number of placeholders in your query.");
                 }
             }
+            $this->logQuery($sql, $args);
             return $stmt;
         } catch (\Exception $e) {
+            $this->db_logger->error('Query failed: ' . $e->getMessage(), array_merge(
+                $this->describeQuery($sql, $args),
+                ['sqlstate' => $e instanceof \PDOException ? $e->getCode() : null] // checks if the exception is an instance of pdoexception so that it can get the exception code
+            ));
             if ($e instanceof \PDOException) {
                 $sqlState = $e->getCode();
                 $message = $this->formatDatabaseErrorMessage((string) $sqlState, $e->getMessage());
