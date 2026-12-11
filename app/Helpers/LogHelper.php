@@ -25,6 +25,10 @@ class LogHelper
         return self::createLogger('error', 'error.log', Level::Warning);
     }
 
+    public static function makeDatabaseLogger(): Logger{
+        return self::createLogger('database', 'database.log', Level::Debug);
+    }
+
     public static function createLogger(string $channel, string $filename, Level $minLevel): Logger
     {
 
