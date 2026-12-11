@@ -6,6 +6,7 @@ namespace App\Helpers\Core;
 
 use Exception;
 use PDO;
+use App\Helpers\LogHelper;
 
 /**
  * PDO database service wrapper.
@@ -79,7 +80,16 @@ class PDOService
                 $charset
             );
             $this->db = new PDO($dsn, $username, $password, $this->config['options']);
+            LogHelper::makeDatabaseLogger()->debug('Connected', [
+                'host' => $host,
+            ]);
         } catch (\PDOException $e) {
+            //critical level sounds more serious than warning
+            LogHelper::makeDatabaseLogger()->critical('Database connection failed: ' . $e->getMessage(), [
+                'host' => $host,
+                'port' => $port,
+                'database' => $database,
+            ]);
             $message = sprintf('Failed to connect to the database. Error: %s. Please make sure the database name, username, and password are correct in the config/env.php file. If the config/env.php file is not found, please create it by copying the env.example.php file and renaming it to env.php.', $e->getMessage());
             throw new \PDOException($message, (int)$e->getCode());
         }
